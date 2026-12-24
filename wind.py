@@ -24,9 +24,9 @@ class ScalarWind(object):
 
     def uv(self):
         """Return zonal (u) and meridional (v) components of vector wind from
-        windspeeds and directions (degrees).
+        wind speeds and directions (degrees).
 
-        u and v have same units as windspeed.
+        u and v have same units as wind speed.
         """
         u = -self.speed * np.sin(np.radians(self.direction))
         v = -self.speed * np.cos(np.radians(self.direction))
@@ -48,7 +48,7 @@ class ScalarWind(object):
         return tau_x, tau_y
 
     def drag_coeff(self):
-        """Return drag coefficient (Cd) over ocean from 10m windspeed using
+        """Return drag coefficient (Cd) over ocean from 10m wind speed using
         Yelland and Taylor (1996) method.
         """
         spd = np.atleast_1d(self.speed)
