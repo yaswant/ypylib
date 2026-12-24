@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ypylib"
+version = "2.0.0"
+description = "A general purpose Python library for satellite/model data display."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Yaswant Pradhan" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+    "h5py",
+    "matplotlib>=3.8",
+    "netCDF4",
+    "numpy",
+    "packaging",
+    "pandas",
+    "requests",
+    "scipy",
+]
+
+[project.optional-dependencies]
+cartopy = ["cartopy"]
+basemap = ["basemap"]
+iris = ["scitools-iris"]
+hdf4 = ["pyhdf"]
+# `metdb` (used by ypylib.mdbx) is only available inside the Met Office.
+all = ["ypylib[cartopy,basemap,iris,hdf4]"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov", "ruff"]
+docs = ["sphinx", "furo", "myst-parser", "sphinx-autodoc-typehints"]
+
+[project.urls]
+Repository = "https://github.com/yaswant/ypylib"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ypylib"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning:ypylib.*"]
+
+[tool.ruff]
+line-length = 88
+src = ["src", "tests"]
+target-version = "py311"
+extend-exclude = ["examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "B008", "B904"]

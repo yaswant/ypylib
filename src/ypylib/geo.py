@@ -1,16 +1,18 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 Geostationary satellite imagery manipulation tool.
 
 """
-from __future__ import (division, print_function)
+
 import os
-import numpy as np
+
 import cartopy.crs as ccrs
+import numpy as np
+
+from ypylib import mplconfigx
 from ypylib.sdf import h5Parse
 from ypylib.utils import log
-from ypylib import mplconfigx
+
 mplconfigx.load()
 
 __version__ = "1.0"
@@ -18,27 +20,28 @@ __author__ = "Yaswant Pradhan"
 
 
 # Constants
-RPOL_EARTH = 6356.7523         # radius from earth centre to pole (km)
-REQ_EARTH = 6378.1370          # radius from earth centre to equator (km)
-rpolsq_reqsq = RPOL_EARTH ** 2 / REQ_EARTH ** 2
-reqsq_rpolsq = REQ_EARTH ** 2 / RPOL_EARTH ** 2
-rsqdiff_reqsq = (REQ_EARTH ** 2 - RPOL_EARTH ** 2) / REQ_EARTH ** 2
+RPOL_EARTH = 6356.7523  # radius from earth centre to pole (km)
+REQ_EARTH = 6378.1370  # radius from earth centre to equator (km)
+rpolsq_reqsq = RPOL_EARTH**2 / REQ_EARTH**2
+reqsq_rpolsq = REQ_EARTH**2 / RPOL_EARTH**2
+rsqdiff_reqsq = (REQ_EARTH**2 - RPOL_EARTH**2) / REQ_EARTH**2
 
-RMDI = -32768.0 * 32768.0      # Real missing data indicator
-IMDI = -32768                  # Integer missing data indicator
-ISDI = 32767                   # Integer to indicate space
-RMDItol = 1e-3                 # RMDI tolerance
+RMDI = -32768.0 * 32768.0  # Real missing data indicator
+IMDI = -32768  # Integer missing data indicator
+ISDI = 32767  # Integer to indicate space
+RMDItol = 1e-3  # RMDI tolerance
 
 # Earth model [2]
-REQ = 6378169.0                # Earth semi-major axis (m)
-RPOL = 6356583.8               # Earth semi-minor axis (m)
+REQ = 6378169.0  # Earth semi-major axis (m)
+RPOL = 6356583.8  # Earth semi-minor axis (m)
 
 
-class GeoProjection(object):
+class GeoProjection:
     """A geostationary projection definition for SPS processing."""
 
-    def __init__(self, satellite, channel_resolution=None,
-                 apply_SEVIRI_grid_correction=False):
+    def __init__(
+        self, satellite, channel_resolution=None, apply_SEVIRI_grid_correction=False
+    ):
         """Define satellite-specifics.
 
         Args:
@@ -51,10 +54,10 @@ class GeoProjection(object):
         self.satellite = satellite
         self.channel_resolution = channel_resolution
         self.apply_SEVIRI_grid_correction = apply_SEVIRI_grid_correction
-        self.sweep = 'y'
+        self.sweep = "y"
 
-        if self.satellite[:3].upper() in ('MSG', 'IOD'):
-            if self.channel_resolution == 'HRV':
+        if self.satellite[:3].upper() in ("MSG", "IOD"):
+            if self.channel_resolution == "HRV":
                 self.cfac = -40927014
                 self.lfac = 40927014
                 self.nc = 11136
@@ -76,9 +79,9 @@ class GeoProjection(object):
                 self.coff += correction_offset
                 self.loff += correction_offset
 
-            if satellite.upper() in ('MSG_IODC', 'IODC'):
+            if satellite.upper() in ("MSG_IODC", "IODC"):
                 self.sub_lon = 41.5
-            elif satellite == 'MSG_RSS':
+            elif satellite == "MSG_RSS":
                 self.sub_lon = 9.5
             else:
                 self.sub_lon = 0
@@ -91,7 +94,7 @@ class GeoProjection(object):
             self.rpol = RPOL
             self.satellite_height = 35785831
 
-        elif self.satellite.upper() == 'HIM8':
+        elif self.satellite.upper() == "HIM8":
             self.cfac = 20466275
             self.lfac = -20466275
             self.nc = 5500
@@ -110,15 +113,15 @@ class GeoProjection(object):
             self.rpol = 6356752.3
             self.satellite_height = 35785831
 
-        elif self.satellite.upper() in ('GOES16', 'GOES17'):
+        elif self.satellite.upper() in ("GOES16", "GOES17"):
             self.nc = 5424
             self.nl = 5424
             self.coff = 2712.5
             self.loff = 2712.5
 
-            if satellite.upper() == 'GOES16':
+            if satellite.upper() == "GOES16":
                 self.sub_lon = -75.0
-            elif satellite.upper() == 'GOES17':
+            elif satellite.upper() == "GOES17":
                 self.sub_lon = -137.0
 
             # Intermediate coords deltas
@@ -131,9 +134,9 @@ class GeoProjection(object):
             self.satellite_height = 35786023
 
             # 'sweep_angle_axis' (CF conventions 1.7)
-            self.sweep = 'x'
+            self.sweep = "x"
 
-        elif self.satellite.upper() == 'GOES15':
+        elif self.satellite.upper() == "GOES15":
             self.cfac = 10216334
             self.lfac = -10216334
             self.nc = 2816
@@ -155,22 +158,25 @@ class GeoProjection(object):
 
     def as_cartopy_crs(self):
         """Return this projection as a Cartopy CRS instance."""
-        import iris.exceptions as iexcept
         import cartopy.crs as ccrs
-        proj = ccrs.Geostationary(central_longitude=self.sub_lon,
-                                  satellite_height=self.satellite_height,
-                                  sweep_axis=self.sweep,
-                                  globe=ccrs.Globe(semimajor_axis=self.req,
-                                                   semiminor_axis=self.rpol,
-                                                   ellipse=None))
+        import iris.exceptions as iexcept
+
+        proj = ccrs.Geostationary(
+            central_longitude=self.sub_lon,
+            satellite_height=self.satellite_height,
+            sweep_axis=self.sweep,
+            globe=ccrs.Globe(
+                semimajor_axis=self.req, semiminor_axis=self.rpol, ellipse=None
+            ),
+        )
         # Calculate extent
         proj.extent = None  # (x0, x1, y0, y1)
         try:
             proj.extent = (
-                self.iris_cube().coord('projection_x_coordinate').points[-1],
-                self.iris_cube().coord('projection_x_coordinate').points[0],
-                self.iris_cube().coord('projection_y_coordinate').points[0],
-                self.iris_cube().coord('projection_y_coordinate').points[-1]
+                self.iris_cube().coord("projection_x_coordinate").points[-1],
+                self.iris_cube().coord("projection_x_coordinate").points[0],
+                self.iris_cube().coord("projection_y_coordinate").points[0],
+                self.iris_cube().coord("projection_y_coordinate").points[-1],
             )
         except iexcept.CoordinateNotFoundError as err:
             log.warning(err)
@@ -195,11 +201,15 @@ class GeoProjection(object):
             tuple: 4-element tuple of 1D arrays: x, y, columns, lines.
 
         """
-        errmsg = ("lons_and_lats should be numpy array, 2 dims, second"
-                  " of which should be of length 2")
-        if (type(lons_and_lats) is not np.ndarray or
-                len(lons_and_lats.shape) != 2 or
-                lons_and_lats.shape[1] != 2):
+        errmsg = (
+            "lons_and_lats should be numpy array, 2 dims, second"
+            " of which should be of length 2"
+        )
+        if (
+            type(lons_and_lats) is not np.ndarray
+            or len(lons_and_lats.shape) != 2
+            or lons_and_lats.shape[1] != 2
+        ):
             log.warning(errmsg)
             return
 
@@ -229,12 +239,16 @@ class GeoProjection(object):
         # Check to see if P is visible (the maximum viewing extent
         # is where a line from the satellite is tangent to the earth).
         rs = r1 * r1 + r2 * r2 + r3 * r3
-        mask = np.logical_or.reduce((np.abs(lons_r) > np.pi,
-                                     np.abs(lats_r) > np.pi / 2.0,
-                                     (rs + rl * rl) > (h * h)))
+        mask = np.logical_or.reduce(
+            (
+                np.abs(lons_r) > np.pi,
+                np.abs(lats_r) > np.pi / 2.0,
+                (rs + rl * rl) > (h * h),
+            )
+        )
 
         # Convert to planar coordinates
-        if self.sweep == 'x':
+        if self.sweep == "x":
             rn = np.sqrt(r1 * r1 + r3 * r3)
             x = np.where(mask, RMDI, np.arctan(-r2 / rn))
             y = np.where(mask, RMDI, np.arctan(r3 / r1))
@@ -244,12 +258,12 @@ class GeoProjection(object):
             y = np.where(mask, RMDI, np.arcsin(r3 / rn))
 
         # Deduce column / lines
-        cols = np.where(mask, IMDI,
-                        np.round(self.coff +
-                                 np.rad2deg(x / self.dx))).astype('int64')
-        lines = np.where(mask, IMDI,
-                         np.round(self.loff +
-                                  np.rad2deg(y / self.dy))).astype('int64')
+        cols = np.where(
+            mask, IMDI, np.round(self.coff + np.rad2deg(x / self.dx))
+        ).astype("int64")
+        lines = np.where(
+            mask, IMDI, np.round(self.loff + np.rad2deg(y / self.dy))
+        ).astype("int64")
 
         return (x, y, cols, lines)
 
@@ -269,7 +283,8 @@ class GeoProjection(object):
 
         """
         import warnings
-        warnings.simplefilter('ignore', RuntimeWarning)
+
+        warnings.simplefilter("ignore", RuntimeWarning)
 
         if cols_and_lines is None:
             # Do full disk
@@ -286,11 +301,15 @@ class GeoProjection(object):
             lines = linesm.flatten()
 
         else:
-            errmsg = ("cols_and_lines should be numpy array, 2 dims, second"
-                      " of which should be of length 2")
-            if (type(cols_and_lines) is not np.ndarray or
-                    len(cols_and_lines.shape) != 2 or
-                    cols_and_lines.shape[1] != 2):
+            errmsg = (
+                "cols_and_lines should be numpy array, 2 dims, second"
+                " of which should be of length 2"
+            )
+            if (
+                type(cols_and_lines) is not np.ndarray
+                or len(cols_and_lines.shape) != 2
+                or cols_and_lines.shape[1] != 2
+            ):
                 log.warning(errmsg)
                 return
 
@@ -325,7 +344,7 @@ class GeoProjection(object):
 
         # Calculate components of position vector
         s1 = h - sn * cos_x * cos_y
-        if self.sweep == 'x':
+        if self.sweep == "x":
             s2 = sn * sin_x
             s3 = sn * sin_y * cos_x
         else:
@@ -339,7 +358,7 @@ class GeoProjection(object):
 
         # Adjust longitudes if -180 to 180 range needed
         if maxlon is not None:
-            lons[lons >= maxlon] = (lons[lons >= maxlon] - 360.0)
+            lons[lons >= maxlon] = lons[lons >= maxlon] - 360.0
 
         lons[space_mask] = RMDI
         lats[space_mask] = RMDI
@@ -383,42 +402,57 @@ class GeoProjection(object):
             latitude_of_projection_origin=0,
             longitude_of_projection_origin=self.sub_lon,
             perspective_point_height=self.satellite_height,
-            ellipsoid=iris.coord_systems.GeogCS(semi_major_axis=self.req,
-                                                semi_minor_axis=self.rpol))
+            ellipsoid=iris.coord_systems.GeogCS(
+                semi_major_axis=self.req, semi_minor_axis=self.rpol
+            ),
+        )
 
         # Convert dx/dy into projection coordinates
         dx_coord = np.deg2rad(self.dx) * self.satellite_height
         dy_coord = np.deg2rad(self.dy) * self.satellite_height
 
         # Now calculate the coords
-        if str(self.channel_resolution).upper() == 'HRV':
+        if str(self.channel_resolution).upper() == "HRV":
             if general_info is None:
-                print("For a SEVIRI HRV cube supply the GeneralInfo "
-                      "data to this routine")
+                print(
+                    "For a SEVIRI HRV cube supply the GeneralInfo data to this routine"
+                )
                 return
 
-            if str(HRV_block).upper() not in ['U', 'L', 'UPPER', 'LOWER']:
+            if str(HRV_block).upper() not in ["U", "L", "UPPER", "LOWER"]:
                 print("For a SEVIRI HRV cube specify Upper or Lower block")
                 return
 
-            if (self.satellite == 'MSG_RSS') and (HRV_block[0] != 'L'):
+            if (self.satellite == "MSG_RSS") and (HRV_block[0] != "L"):
                 print("For RSS only lower block is used, specifying 'L'...")
-                HRV_block = 'L'
+                HRV_block = "L"
 
-            if str(HRV_block).upper() in ['U', 'UPPER']:
-                nx = (general_info['HRVUpperWestColumn'] -
-                      general_info['HRVUpperEastColumn'] + 1)
-                ny = (general_info['HRVUpperNorthLine'] -
-                      general_info['HRVUpperSouthLine'] + 1)
-                col_start = general_info['HRVUpperEastColumn']
-                lin_start = general_info['HRVUpperSouthLine']
+            if str(HRV_block).upper() in ["U", "UPPER"]:
+                nx = (
+                    general_info["HRVUpperWestColumn"]
+                    - general_info["HRVUpperEastColumn"]
+                    + 1
+                )
+                ny = (
+                    general_info["HRVUpperNorthLine"]
+                    - general_info["HRVUpperSouthLine"]
+                    + 1
+                )
+                col_start = general_info["HRVUpperEastColumn"]
+                lin_start = general_info["HRVUpperSouthLine"]
             else:
-                nx = (general_info['HRVLowerWestColumn'] -
-                      general_info['HRVLowerEastColumn'] + 1)
-                ny = (general_info['HRVLowerNorthLine'] -
-                      general_info['HRVLowerSouthLine'] + 1)
-                col_start = general_info['HRVLowerEastColumn']
-                lin_start = general_info['HRVLowerSouthLine']
+                nx = (
+                    general_info["HRVLowerWestColumn"]
+                    - general_info["HRVLowerEastColumn"]
+                    + 1
+                )
+                ny = (
+                    general_info["HRVLowerNorthLine"]
+                    - general_info["HRVLowerSouthLine"]
+                    + 1
+                )
+                col_start = general_info["HRVLowerEastColumn"]
+                lin_start = general_info["HRVLowerSouthLine"]
 
             nx, ny = nx[0], ny[0]
 
@@ -434,20 +468,22 @@ class GeoProjection(object):
         y_pts = y_start + np.arange(ny) * dy_coord
 
         # Define the iris dimension coords
-        x_coord = iris.coords.DimCoord(x_pts, units='m', coord_system=CRS,
-                                       standard_name='projection_x_coordinate')
-        y_coord = iris.coords.DimCoord(y_pts, units='m', coord_system=CRS,
-                                       standard_name='projection_y_coordinate')
+        x_coord = iris.coords.DimCoord(
+            x_pts, units="m", coord_system=CRS, standard_name="projection_x_coordinate"
+        )
+        y_coord = iris.coords.DimCoord(
+            y_pts, units="m", coord_system=CRS, standard_name="projection_y_coordinate"
+        )
 
         # Build the cube. Use empty data if none provided.
         try:
-            kwargs['data']
+            kwargs["data"]
             y_inds = lin_start + np.arange(ny) - 1  # 0-indexing
-            kwargs['data'] = np.ma.array(
-                kwargs['data'][y_inds, :],
-                mask=kwargs['data'][y_inds, :] == RMDI)
+            kwargs["data"] = np.ma.array(
+                kwargs["data"][y_inds, :], mask=kwargs["data"][y_inds, :] == RMDI
+            )
         except KeyError:
-            kwargs['data'] = np.zeros((ny, nx))
+            kwargs["data"] = np.zeros((ny, nx))
 
         cube = iris.cube.Cube(**kwargs)
         cube.add_dim_coord(x_coord, 1)
@@ -463,8 +499,12 @@ def find_projections():
         generator: cartopy projections
     """
     for obj_name, o in vars(ccrs).copy().items():
-        if isinstance(o, type) and issubclass(o, ccrs.Projection) and \
-           not obj_name.startswith('_') and obj_name not in ['Projection']:
+        if (
+            isinstance(o, type)
+            and issubclass(o, ccrs.Projection)
+            and not obj_name.startswith("_")
+            and obj_name not in ["Projection"]
+        ):
             yield o
 
 
@@ -481,8 +521,7 @@ def print_cartopy_projections():
     """
     Print all available projections in cartopy
     """
-    skip_cls = ('_', 'CRS', 'Geocentric', 'Geodetic', 'Projection',
-                'RotatedGeodetic')
+    skip_cls = ("_", "CRS", "Geocentric", "Geodetic", "Projection", "RotatedGeodetic")
     for name in dir(ccrs):
         if not name.startswith(skip_cls):
             el = getattr(ccrs, name)
@@ -490,7 +529,7 @@ def print_cartopy_projections():
                 print(name)
 
 
-def geo_extent(satellite='MSG'):
+def geo_extent(satellite="MSG"):
     """Get Geostationary projection extent for specific satellite.
 
     Note: For MSG, there is 1 pixel offset before/after 6 Dec 2017.
@@ -514,7 +553,7 @@ def geo_extent(satellite='MSG'):
     return GeoProjection(sat).as_cartopy_crs().extent
 
 
-def get_dust_rgb(h5handle, stride=(1, 1), satellite='MSG', **kw):
+def get_dust_rgb(h5handle, stride=(1, 1), satellite="MSG", **kw):
     """Scale channel components for dust RGB (range from 0.0 to 1.0).
 
     Args:
@@ -536,33 +575,33 @@ def get_dust_rgb(h5handle, stride=(1, 1), satellite='MSG', **kw):
     sat = satellite.upper()
 
     # Get IR brightness temp data arrays for DustRGB
-    if sat == 'HIM8':
-        bnd1 = kw.get('band1', '/HIM8/B11/BT')  # 8.6: 8.44--8.76
-        bnd2 = kw.get('band2', '/HIM8/IR1/BT')  # 10.4: 10.3--10.6
-        bnd3 = kw.get('band3', '/HIM8/IR2/BT')  # 12.3: 12.2--12.5
-    elif sat in ('GOES16', 'GOES-E'):
-        bnd1 = kw.get('band1', '/GOES16/Ch11/BT')  # 8.5: 8.7--8.7
-        bnd2 = kw.get('band2', '/GOES16/Ch13/BT')  # 10.35: 10.1--10.6
-        bnd3 = kw.get('band3', '/GOES16/Ch15/BT')  # 12.3: 11.8--12.8
-    elif sat in ('GOES17', 'GOES-W'):
-        bnd1 = kw.get('band1', '/GOES16/Ch11/BT')  # 8.5: 8.7--8.7
-        bnd2 = kw.get('band2', '/GOES16/Ch13/BT')  # 10.35: 10.1--10.6
-        bnd3 = kw.get('band3', '/GOES16/Ch15/BT')  # 12.3: 11.8--12.8
-    elif sat in ('MSG', 'IODC', 'MSG_IODC'):
-        bnd1 = kw.get('band1', '/MSG/IR_087/BT')  # 8.7: 8.3--9.1
-        bnd2 = kw.get('band2', '/MSG/IR_108/BT')  # 10.8: 9.8--11.8
-        bnd3 = kw.get('band3', '/MSG/IR_120/BT')  # 12.0: 11.0--13.0
+    if sat == "HIM8":
+        bnd1 = kw.get("band1", "/HIM8/B11/BT")  # 8.6: 8.44--8.76
+        bnd2 = kw.get("band2", "/HIM8/IR1/BT")  # 10.4: 10.3--10.6
+        bnd3 = kw.get("band3", "/HIM8/IR2/BT")  # 12.3: 12.2--12.5
+    elif sat in ("GOES16", "GOES-E"):
+        bnd1 = kw.get("band1", "/GOES16/Ch11/BT")  # 8.5: 8.7--8.7
+        bnd2 = kw.get("band2", "/GOES16/Ch13/BT")  # 10.35: 10.1--10.6
+        bnd3 = kw.get("band3", "/GOES16/Ch15/BT")  # 12.3: 11.8--12.8
+    elif sat in ("GOES17", "GOES-W"):
+        bnd1 = kw.get("band1", "/GOES16/Ch11/BT")  # 8.5: 8.7--8.7
+        bnd2 = kw.get("band2", "/GOES16/Ch13/BT")  # 10.35: 10.1--10.6
+        bnd3 = kw.get("band3", "/GOES16/Ch15/BT")  # 12.3: 11.8--12.8
+    elif sat in ("MSG", "IODC", "MSG_IODC"):
+        bnd1 = kw.get("band1", "/MSG/IR_087/BT")  # 8.7: 8.3--9.1
+        bnd2 = kw.get("band2", "/MSG/IR_108/BT")  # 10.8: 9.8--11.8
+        bnd3 = kw.get("band3", "/MSG/IR_120/BT")  # 12.0: 11.0--13.0
     else:
-        raise NotImplementedError('%s not implemented yet.', satellite)
+        raise NotImplementedError("%s not implemented yet.", satellite)
 
     bt_870 = h5handle.get_data(bnd1)[bnd1]
     bt_108 = h5handle.get_data(bnd2)[bnd2]
     bt_120 = h5handle.get_data(bnd3)[bnd3]
 
     # Reverse and sub-sample arrays
-    bt_870 = bt_870[::-1, ::-1][::stride[0], ::stride[1]]
-    bt_108 = bt_108[::-1, ::-1][::stride[0], ::stride[1]]
-    bt_120 = bt_120[::-1, ::-1][::stride[0], ::stride[1]]
+    bt_870 = bt_870[::-1, ::-1][:: stride[0], :: stride[1]]
+    bt_108 = bt_108[::-1, ::-1][:: stride[0], :: stride[1]]
+    bt_120 = bt_120[::-1, ::-1][:: stride[0], :: stride[1]]
 
     # Get RGB channels for dust/ash
     red = bt_120 - bt_108
@@ -576,7 +615,7 @@ def get_dust_rgb(h5handle, stride=(1, 1), satellite='MSG', **kw):
     srng = smax - smin
 
     # Assign NaN to out-of-disc pixels
-    invalid = np.where(bt_108 < -100.)
+    invalid = np.where(bt_108 < -100.0)
     red[invalid] = np.NAN
     grn[invalid] = np.NAN
     blu[invalid] = np.NAN
@@ -590,7 +629,7 @@ def get_dust_rgb(h5handle, stride=(1, 1), satellite='MSG', **kw):
     rgbImg = np.empty((red.shape[0], red.shape[1], 3))
 
     # Add scaled RGB components
-    with np.errstate(invalid='ignore'):
+    with np.errstate(invalid="ignore"):
         rgbImg[:, :, 0] = ((red - smin[0]) / srng[0]) ** (1.0 / gama[0])
         rgbImg[:, :, 1] = ((grn - smin[1]) / srng[1]) ** (1.0 / gama[1])
         rgbImg[:, :, 2] = ((blu - smin[2]) / srng[2]) ** (1.0 / gama[2])
@@ -598,15 +637,41 @@ def get_dust_rgb(h5handle, stride=(1, 1), satellite='MSG', **kw):
     return rgbImg
 
 
-def plotx(filename,
-          ax=None, cb_on=False, cb_bounds=None, cb_nticks=None, cb_unit='',
-          cb_width=0.02, ccolor='w', coastline=True, cres='110m',
-          dataset_path=None, draw_countries=False, dust_rgb=False,
-          dust_quality=None, extent=None, figsize=(6, 6), gl_font=None,
-          glw=0.5, list_all=False, MDI=None, projection=None, quick=False,
-          satellite='MSG', save_fig=None, show_path=False, show_ticks=False,
-          stride=(1, 1), tag_fig=None, tag_col='k', title=None, xglocs=None,
-          yglocs=None, **kw):
+def plotx(
+    filename,
+    ax=None,
+    cb_on=False,
+    cb_bounds=None,
+    cb_nticks=None,
+    cb_unit="",
+    cb_width=0.02,
+    ccolor="w",
+    coastline=True,
+    cres="110m",
+    dataset_path=None,
+    draw_countries=False,
+    dust_rgb=False,
+    dust_quality=None,
+    extent=None,
+    figsize=(6, 6),
+    gl_font=None,
+    glw=0.5,
+    list_all=False,
+    MDI=None,
+    projection=None,
+    quick=False,
+    satellite="MSG",
+    save_fig=None,
+    show_path=False,
+    show_ticks=False,
+    stride=(1, 1),
+    tag_fig=None,
+    tag_col="k",
+    title=None,
+    xglocs=None,
+    yglocs=None,
+    **kw,
+):
     """Display 2D arrays from geostationary Slotstore file.
 
     Args:
@@ -671,9 +736,9 @@ def plotx(filename,
         ValueError: If dataset_path is missing or incorrect or ambiguous.
 
     """
-    import matplotlib.pyplot as plt
     import cartopy.feature as cfeature
     import cartopy.mpl.gridliner as cgrid
+    import matplotlib.pyplot as plt
     from matplotlib import colors, ticker
 
     # defaults for MSG 0-deg service
@@ -681,22 +746,22 @@ def plotx(filename,
     c_lon = 0  # central geostationary longitude
     def_extent = (-80, 80, -80, 80)  # default map extent
     sat = satellite.upper()
-    if sat in ('IODC', 'MSG_IODC'):
+    if sat in ("IODC", "MSG_IODC"):
         # update defaults for IODC service
         idx = 2
         c_lon = 41.5
         def_extent = (-40, 120, -80, 80)
-    if sat == 'HIM8':
+    if sat == "HIM8":
         # update defaults for Himawari service
         c_lon = 140.7
         def_extent = (60, 220, -80, 80)
-    if sat in ('GOES16', 'GOES-E'):
+    if sat in ("GOES16", "GOES-E"):
         c_lon = -75
         def_extent = (-155, 5, -80, 80)
-    if sat == 'GOES15':
+    if sat == "GOES15":
         c_lon = -135
         # def_extent = (-155, 5, -80, 80)
-    if sat in ('GOES17', 'GOES-W'):
+    if sat in ("GOES17", "GOES-W"):
         c_lon = -137
         # def_extent = (-155, 5, -80, 80)
 
@@ -710,20 +775,20 @@ def plotx(filename,
 
     apply_dust_quality = False
     if dust_quality:
-        dconf = '/Product/GM/DustAOD/DustConfidence'
+        dconf = "/Product/GM/DustAOD/DustConfidence"
         try:
             dset = h5.get_data(dconf)
-            dust_qual = dset[dconf][::-1, ::-1][::stride[0], ::stride[1]]
+            dust_qual = dset[dconf][::-1, ::-1][:: stride[0], :: stride[1]]
             apply_dust_quality = True
         except KeyError:
-            log.warn('Dust_quality not available - filter wont be applied')
+            log.warn("Dust_quality not available - filter wont be applied")
 
     if gl_font is None:
-        gl_font = dict(family='monospace', size=8, color='#333333')
+        gl_font = dict(family="monospace", size=8, color="#333333")
 
     # Get dust RGB array
     if dust_rgb and dataset_path is None:
-        dataset_path = 'DustRGB'
+        dataset_path = "DustRGB"
         cb_on = False
         plot_array = get_dust_rgb(h5, stride=stride, satellite=satellite)
 
@@ -731,11 +796,17 @@ def plotx(filename,
         dset = h5.get_data(dataset_path)
         if len(list(dset.keys())) == 0:
             return
-        plot_array = dset[dataset_path][::-1, ::-1][::stride[0], ::stride[1]]
+        plot_array = dset[dataset_path][::-1, ::-1][:: stride[0], :: stride[1]]
         # print plot_array.dtype
 
         if plot_array.dtype in (
-                np.int8, np.int16, np.intc, np.uint8, np.uint16, np.intp):
+            np.int8,
+            np.int16,
+            np.intc,
+            np.uint8,
+            np.uint16,
+            np.intp,
+        ):
             MDI = [MDI, IMDI][MDI is None]
             plot_array = np.ma.masked_equal(plot_array, MDI)
             if apply_dust_quality:
@@ -744,35 +815,35 @@ def plotx(filename,
             MDI = [MDI, RMDI][MDI is None]
             plot_array[plot_array <= (MDI + RMDItol)] = np.nan
             if apply_dust_quality:
-                plot_array = np.ma.where(
-                    dust_qual >= dust_quality, plot_array, np.nan)
+                plot_array = np.ma.where(dust_qual >= dust_quality, plot_array, np.nan)
 
     elif dataset_path and dust_rgb:
-        raise ValueError('dust_rgb must be False if dataset_path is given')
+        raise ValueError("dust_rgb must be False if dataset_path is given")
     else:
         raise ValueError(
-            'Either dust_rgb or dataset_path must be specified.\n\n'
-            '  msgview(filename, [dataset_path|dust_rgb=True], ..) OR\n'
-            '  msgview(filename, list_all=True) to see all datasets.\n')
+            "Either dust_rgb or dataset_path must be specified.\n\n"
+            "  msgview(filename, [dataset_path|dust_rgb=True], ..) OR\n"
+            "  msgview(filename, list_all=True) to see all datasets.\n"
+        )
 
     # Get MSG datetime string from hdf5 filename
-    msg_datetime = os.path.basename(filename).split('_')[idx]
+    msg_datetime = os.path.basename(filename).split("_")[idx]
     title_str = [msg_datetime, os.path.basename(dataset_path)]
 
     # Reassign 3-channel DustMask values for readable legend/title
-    if title_str[1] in 'Dust':
-        title_str[1] = 'DustMask'
+    if title_str[1] in "Dust":
+        title_str[1] = "DustMask"
         plot_array[plot_array < -0.5] = 0
         plot_array[plot_array == 300] = 1
         plot_array[plot_array == 400] = 2
         plot_array[plot_array == 500] = 3
 
     # Rename DustHeightError to DustPressureError
-    if title_str[1] in 'DustHeightError':
-        title_str[1] = 'DustPressureError'
+    if title_str[1] in "DustHeightError":
+        title_str[1] = "DustPressureError"
 
     if title is None:
-        title = '{}  {}'.format(title_str[0], title_str[1])
+        title = f"{title_str[0]}  {title_str[1]}"
 
     # Start plot
     if ax:
@@ -790,21 +861,24 @@ def plotx(filename,
 
     # combine plot_array and imshow keywords
     plot_array_kw = {
-        'extent': geo_extent(satellite=satellite),
-        'origin': 'upper',
-        'norm': None,
-        'interpolation': None}
+        "extent": geo_extent(satellite=satellite),
+        "origin": "upper",
+        "norm": None,
+        "interpolation": None,
+    }
     plot_array_kw.update(**kw)
-    gridline_kw = dict(alpha=0.5, xlocs=xglocs, ylocs=yglocs, linestyle='-',
-                       linewidth=glw)
+    gridline_kw = dict(
+        alpha=0.5, xlocs=xglocs, ylocs=yglocs, linestyle="-", linewidth=glw
+    )
     if coastline:
-        if projection in (ccrs.PlateCarree(),
-                          ccrs.PlateCarree(central_longitude=0),
-                          ccrs.PlateCarree(central_longitude=180),
-                          ccrs.Mercator(),
-                          ccrs.Mercator(central_longitude=0),
-                          ccrs.Mercator(central_longitude=180)):
-
+        if projection in (
+            ccrs.PlateCarree(),
+            ccrs.PlateCarree(central_longitude=0),
+            ccrs.PlateCarree(central_longitude=180),
+            ccrs.Mercator(),
+            ccrs.Mercator(central_longitude=0),
+            ccrs.Mercator(central_longitude=180),
+        ):
             # Plot using rectangular projection
             if ax is None:
                 ax = plt.axes(projection=projection)
@@ -816,8 +890,9 @@ def plotx(filename,
             gl.xformatter = cgrid.LONGITUDE_FORMATTER
             gl.yformatter = cgrid.LATITUDE_FORMATTER
             gl.xlabel_style, gl.ylabel_style = gl_font, gl_font
-            im = ax.imshow(plot_array, transform=ccrs.Geostationary(c_lon),
-                           **plot_array_kw)
+            im = ax.imshow(
+                plot_array, transform=ccrs.Geostationary(c_lon), **plot_array_kw
+            )
 
         elif projection == ccrs.Geostationary():
             # Plot in Geostationary projection
@@ -831,17 +906,18 @@ def plotx(filename,
                 ax.set_extent(extent, ccrs.PlateCarree())
         else:
             raise NotImplementedError(
-                '{} projection not implemented.\n'
-                'Please use one from the following:\n'
-                '\tGeostationary\n\tPlateCarree or\n\tMercator\n'.format(
-                    projection.__class__))
+                f"{projection.__class__} projection not implemented.\n"
+                "Please use one from the following:\n"
+                "\tGeostationary\n\tPlateCarree or\n\tMercator\n"
+            )
 
         ax.coastlines(resolution=cres, lw=0.5, color=ccolor)
     else:
         if extent:
             # TODO: implement geo-to-pixel for cut outs without map
-            log.warning('Ignored extent. For geographic subsets please set '
-                        'coastline=True.')
+            log.warning(
+                "Ignored extent. For geographic subsets please set coastline=True."
+            )
         ax_pos = [0.05, 0.1, 0.8, 0.8]
         if show_ticks:
             ax_pos = [0.1, 0.1, 0.8, 0.8]
@@ -858,16 +934,16 @@ def plotx(filename,
     # panel numbering)
     if tag_fig:
         # title = '{} {}'.format(tag_fig, title)
-        ax.text(0.01, 0.95, tag_fig, color=tag_col, fontsize=14,
-                transform=ax.transAxes)
+        ax.text(0.01, 0.95, tag_fig, color=tag_col, fontsize=14, transform=ax.transAxes)
 
     # Draw title text
-    ax.set_title(title, fontsize="13", loc='left')
+    ax.set_title(title, fontsize="13", loc="left")
 
     # Hide plot ticks and tick labels?
     if show_ticks is False:
         for ticx, ticy in list(
-                zip(ax.xaxis.get_major_ticks(), ax.yaxis.get_major_ticks())):
+            zip(ax.xaxis.get_major_ticks(), ax.yaxis.get_major_ticks(), strict=False)
+        ):
             ticx.tick1On = ticx.tick2On = False
             ticx.label1On = ticx.label2On = False
             ticy.tick1On = ticy.tick2On = False
@@ -881,34 +957,36 @@ def plotx(filename,
     # Attach vertical colour bar
     if cb_on:
         cax = plt.axes([pos.x1, pos.y0, cb_width, pos.height])
-        cb = plt.colorbar(mappable=im, cax=cax, format='%g')
-        cb.ax.tick_params(direction='in')
-        cb.ax.set_title('{}'.format(cb_unit))
+        cb = plt.colorbar(mappable=im, cax=cax, format="%g")
+        cb.ax.tick_params(direction="in")
+        cb.ax.set_title(f"{cb_unit}")
         if cb_nticks:
             tick_locator = ticker.MaxNLocator(nbins=cb_nticks)
             cb.locator = tick_locator
             cb.update_ticks()
-        if title_str[1] in 'DustMask':
+        if title_str[1] in "DustMask":
             cb.ax.set_yticklabels(
-                ['Dust', 'Ice cloud', 'Low cloud/\nSurface', 'Uncertain'],
-                rotation='90', va='bottom')
+                ["Dust", "Ice cloud", "Low cloud/\nSurface", "Uncertain"],
+                rotation="90",
+                va="bottom",
+            )
 
     if show_path:
         # Show filename and HDF5 dataset path on plot
-        textstr = '{}\n{}'.format(dataset_path, filename)
-        plt.gcf().text(0.99, 0.01, textstr, fontsize=8, ha='right')
+        textstr = f"{dataset_path}\n{filename}"
+        plt.gcf().text(0.99, 0.01, textstr, fontsize=8, ha="right")
 
     if save_fig:
         # save figure as file to disk
         plt.savefig(save_fig)
         plt.close()
-        log.info('%s saved.', save_fig)
+        log.info("%s saved.", save_fig)
     else:
         # return pyplot object
         return plt
 
 
-class MSG(object):
+class MSG:
     """
     Warning! The software is for use with MSG data only and will not work in
     the given implementation for Meteosat first generation data.
@@ -958,7 +1036,7 @@ class MSG(object):
         SUB_LON (float): Longitude of sub-satellite point
     """
 
-    satellite = 'MSG'
+    satellite = "MSG"
 
     def __init__(self):
         self.SAT_ALT = 42164.0
@@ -967,7 +1045,7 @@ class MSG(object):
         self.LOFF = 1856.0
         self.CFAC = -781648343.0
         self.LFAC = -781648343.0
-        self.sd_coeff = self.SAT_ALT ** 2 - REQ_EARTH ** 2
+        self.sd_coeff = self.SAT_ALT**2 - REQ_EARTH**2
         self.filename = None
 
     def geo2pix(self, lon, lat):
@@ -1008,7 +1086,7 @@ class MSG(object):
         r1 = self.SAT_ALT - rl * np.cos(c_lat) * np.cos(lonR - self.SUB_LON)
         r2 = -rl * np.cos(c_lat) * np.sin(lonR - self.SUB_LON)
         r3 = rl * np.sin(c_lat)
-        rn = np.sqrt(r1 ** 2 + r2 ** 2 + r3 * 2)
+        rn = np.sqrt(r1**2 + r2**2 + r3 * 2)
 
         # Check for visibility, whether the point on the earth given by the
         # latitude/longitude pair is visible from the satellite or not. This
@@ -1018,8 +1096,11 @@ class MSG(object):
         # If the dot product is positive the point is visible otherwise it is
         # invisible.
 
-        dotprod = (r1 * (rl * np.cos(c_lat) * np.cos(lonR - self.SUB_LON)) -
-                   r2 ** 2 - r3 ** 2 * ((REQ_EARTH / RPOL_EARTH) ** 2))
+        dotprod = (
+            r1 * (rl * np.cos(c_lat) * np.cos(lonR - self.SUB_LON))
+            - r2**2
+            - r3**2 * ((REQ_EARTH / RPOL_EARTH) ** 2)
+        )
 
         # The forward projection is x and y
         xx = np.arctan(-r2 / r1)
@@ -1027,14 +1108,14 @@ class MSG(object):
 
         # Convert to pixel column and row using the scaling functions on
         # $4.4.4 page 32, Ref. [1]. And finding nearest integer value for them.
-        col = self.COFF + np.rint(xx * 2 ** -16 * self.CFAC)
-        row = self.LOFF + np.rint(yy * 2 ** -16 * self.LFAC)
+        col = self.COFF + np.rint(xx * 2**-16 * self.CFAC)
+        row = self.LOFF + np.rint(yy * 2**-16 * self.LFAC)
         col = np.ma.masked_where(dotprod < 0, col)
         row = np.ma.masked_where(dotprod < 0, row)
 
         return col.astype(int), row.astype(int)
 
-    def pix2geo(self, col, row, dtype='float64'):
+    def pix2geo(self, col, row, dtype="float64"):
         """Calculate the longitude and latitude value of a pixel on MSG disc
         given the column and row index of that pixel.
 
@@ -1056,8 +1137,8 @@ class MSG(object):
 
         # Calculate viewing angle of the satellite by inverting equations
         # on page 32, Ref [1].
-        x = (np.array(col) - self.COFF) * 2 ** 16 / self.CFAC
-        y = (np.array(row) - self.LOFF) * 2 ** 16 / self.LFAC
+        x = (np.array(col) - self.COFF) * 2**16 / self.CFAC
+        y = (np.array(row) - self.LOFF) * 2**16 / self.LFAC
 
         # Calculate the inverse projection - formulas using equations on
         # page 29, Ref. [1]
@@ -1067,16 +1148,17 @@ class MSG(object):
         # sqrt will return NaN and the pixel will be located in space,
         # otherwise all is fine and the pixel is located on the earth surface.
 
-        sa = (((self.SAT_ALT * np.cos(x) * np.cos(y)) ** 2) -
-              (np.cos(y) ** 2 + reqsq_rpolsq * np.sin(y) ** 2) *
-              self.sd_coeff)
+        sa = ((self.SAT_ALT * np.cos(x) * np.cos(y)) ** 2) - (
+            np.cos(y) ** 2 + reqsq_rpolsq * np.sin(y) ** 2
+        ) * self.sd_coeff
         sd = np.sqrt(sa)
-        sn = ((self.SAT_ALT * np.cos(x) * np.cos(y) - sd) /
-              (np.cos(y) ** 2 + reqsq_rpolsq * np.sin(y) ** 2))
+        sn = (self.SAT_ALT * np.cos(x) * np.cos(y) - sd) / (
+            np.cos(y) ** 2 + reqsq_rpolsq * np.sin(y) ** 2
+        )
         s1 = self.SAT_ALT - sn * np.cos(x) * np.cos(y)
         s2 = sn * np.sin(x) * np.cos(y)
         s3 = -sn * np.sin(y)
-        sxy = np.sqrt(s1 ** 2 + s2 ** 2)
+        sxy = np.sqrt(s1**2 + s2**2)
 
         # Using the previous calculations the inverse projection can be
         # calculated now, which means calculating the lat/long from
@@ -1092,8 +1174,9 @@ class MSG(object):
         # Convert from radians into degrees
         return np.degrees(lon).astype(dtype), np.degrees(lat).astype(dtype)
 
-    def fulldisc2xyz(self, fd_array, missing_value=RMDI, vname='data',
-                     xydtype='float64'):
+    def fulldisc2xyz(
+        self, fd_array, missing_value=RMDI, vname="data", xydtype="float64"
+    ):
         """Extract valid pixels from a SEVIRI full-disc array and return a
         dictionary of valid data and geographic coordinates for corresponding
         pixel column and rows.
@@ -1113,7 +1196,7 @@ class MSG(object):
         w = np.where(fd_array != missing_value)  # returns tuple (rows, cols)
         lon, lat = self.pix2geo(w[1], w[0], dtype=xydtype)
         # print lon.data.dtype, lat.data.dtype
-        return {vname: fd_array[w], 'lon': lon.data, 'lat': lat.data}
+        return {vname: fd_array[w], "lon": lon.data, "lat": lat.data}
 
     def extract(self, filename, dsname, stride=(1, 1)):
         """Extract data from a slotstore dataset.
@@ -1128,7 +1211,7 @@ class MSG(object):
         """
         self.filename = filename
         d = h5Parse(filename)
-        data = d.get_data(dsname)[::-1, ::-1][::stride[1], ::stride[0]]
+        data = d.get_data(dsname)[::-1, ::-1][:: stride[1], :: stride[0]]
         return data
 
 
@@ -1172,10 +1255,10 @@ if __name__ == "__main__":
     # matplotlib.use('Qt5Agg')
 
     filename0 = os.path.expandvars(
-        '$SCRATCH/MSG/LiteSlotstore/ICE-D/20150812/'
-        'MSG_201508121200_DustAOD.h5')
+        "$SCRATCH/MSG/LiteSlotstore/ICE-D/20150812/MSG_201508121200_DustAOD.h5"
+    )
     plt_kw = dict(
-        dataset_path='MSG/IR_108/BT',  # dust_rgb=True,
+        dataset_path="MSG/IR_108/BT",  # dust_rgb=True,
         # quick=True,
         # cres='50m',
         # extent=(-60.5, 55, 0, 70.5),
@@ -1184,7 +1267,7 @@ if __name__ == "__main__":
         extent=(-20, 20, 10, 40),
         # coastline=False,
         # draw_countries=True,
-        ccolor='k',
+        ccolor="k",
         # projection=ccrs.PlateCarree(),
         # xglocs=list(range(-60, 55, 5)),
         # yglocs=list(range(10, 71, 5)),

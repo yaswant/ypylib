@@ -1,15 +1,14 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 """
 Simple scalar wind conversion
 
 """
+
 import numpy as np
 
 
-class ScalarWind(object):
-
+class ScalarWind:
     """ScalarWind Class method.
 
     Attributes:
@@ -18,7 +17,7 @@ class ScalarWind(object):
     """
 
     def __init__(self, speed, direction=None):
-        super(ScalarWind, self).__init__()
+        super().__init__()
         self.speed = np.array(speed)
         self.direction = np.array(direction)
 
@@ -59,8 +58,7 @@ class ScalarWind(object):
         c_drag[:] = 1e-4
 
         if len(med) > 0:
-            c_drag[med] = (0.29 + (3.1 / spd[med]) +
-                           (7.7 / (spd[med]**2))) * 1e-3
+            c_drag[med] = (0.29 + (3.1 / spd[med]) + (7.7 / (spd[med] ** 2))) * 1e-3
 
         if len(high) > 0:
             c_drag[high] = (0.06 + (0.07 / spd[high])) * 1e-3
@@ -105,7 +103,6 @@ def divergence(u, v, dx=1, dy=1):
 
 
 if __name__ == "__main__":
-
     u = np.array([[1, 2, 6], [3, 4, 5], [3, 4, 5]])
     v = np.array([[4, 5, 7], [1, 4, 5], [3, 4, 5]])
 

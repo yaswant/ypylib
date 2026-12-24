@@ -8,12 +8,12 @@ rotated pole grid
 # author: Yaswant Pradhan
 # date: 2018-06-11
 
-from __future__ import print_function
 import os
+
 import iris
-import numpy as np
-import matplotlib.pyplot as plt
 import iris.quickplot as qplt
+import matplotlib.pyplot as plt
+import numpy as np
 
 
 def coord_rot2reg(rotated_lons, rotated_lats, pole_lon=177.5, pole_lat=37.5):
@@ -31,9 +31,11 @@ def coord_rot2reg(rotated_lons, rotated_lats, pole_lon=177.5, pole_lat=37.5):
         The true latitude of the rotated pole in degrees.
     """
     lons, lats = iris.analysis.cartography.unrotate_pole(
-        np.asarray(rotated_lons, 'float'),
-        np.asarray(rotated_lats, 'float'),
-        pole_lon, pole_lat)
+        np.asarray(rotated_lons, "float"),
+        np.asarray(rotated_lats, "float"),
+        pole_lon,
+        pole_lat,
+    )
     return lons, lats
 
 
@@ -52,9 +54,8 @@ def coord_reg2rot(lons, lats, pole_lon=177.5, pole_lat=37.5):
         The true latitude of the rotated pole in degrees.
     """
     rlon, rlat = iris.analysis.cartography.rotate_pole(
-        np.asarray(lons, 'float'),
-        np.asarray(lats, 'float'),
-        pole_lon, pole_lat)
+        np.asarray(lons, "float"), np.asarray(lats, "float"), pole_lon, pole_lat
+    )
     return rlon, rlat
 
 
@@ -74,20 +75,26 @@ def reg_2dcube_template(latlim=None, lonlim=None, nlat=None, nlon=None):
     """
     latitude = iris.coords.DimCoord(
         np.linspace(latlim[0], latlim[1], nlat),
-        standard_name='latitude', units='degrees',
-        coord_system=iris.coord_systems.GeogCS(6371229))
+        standard_name="latitude",
+        units="degrees",
+        coord_system=iris.coord_systems.GeogCS(6371229),
+    )
     longitude = iris.coords.DimCoord(
         np.linspace(lonlim[0], lonlim[1], nlon),
-        standard_name='longitude', units='degrees',
-        coord_system=iris.coord_systems.GeogCS(6371229))
+        standard_name="longitude",
+        units="degrees",
+        coord_system=iris.coord_systems.GeogCS(6371229),
+    )
     cube = iris.cube.Cube(
         np.zeros((nlat, nlon), np.float32),
-        dim_coords_and_dims=[(latitude, 0), (longitude, 1)])
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
     return cube
 
 
-def reg_cube_template(rot_cube, latlim=None, lonlim=None,
-                      nlat=None, nlon=None, nlev=None):
+def reg_cube_template(
+    rot_cube, latlim=None, lonlim=None, nlat=None, nlon=None, nlev=None
+):
     """Create a cube template with regular grid coordinates.
 
     Parameters
@@ -105,8 +112,8 @@ def reg_cube_template(rot_cube, latlim=None, lonlim=None,
     """
 
     # get boundary information from the rotated pole grid
-    rlats = rot_cube.coords('grid_latitude')[0].points
-    rlons = rot_cube.coords('grid_longitude')[0].points
+    rlats = rot_cube.coords("grid_latitude")[0].points
+    rlons = rot_cube.coords("grid_longitude")[0].points
     ny, nx = len(rlats), len(rlons)
 
     # translate rotated to regular lon lat values for
@@ -133,44 +140,51 @@ def reg_cube_template(rot_cube, latlim=None, lonlim=None,
 
     # get dimension coordinates
     for coord in rot_cube.coords(dim_coords=True):
-        if coord.name() in ('model_level_number'):
+        if coord.name() in ("model_level_number"):
             nlev = [nlev, coord.shape[0]][nlev is None]
             lev = iris.coords.DimCoord(
-                np.arange(nlev),
-                standard_name=coord.standard_name,
-                units=coord.units)
-        if coord.name() in ('latitude', 'grid_latitude'):
+                np.arange(nlev), standard_name=coord.standard_name, units=coord.units
+            )
+        if coord.name() in ("latitude", "grid_latitude"):
             lat = iris.coords.DimCoord(
                 np.linspace(latlim[0], latlim[1], nlat),
                 # standard_name=coord.standard_name,
-                standard_name='latitude',
-                units=coord.units, coord_system=cs)
-        if coord.name() in ('longitude', 'grid_longitude'):
+                standard_name="latitude",
+                units=coord.units,
+                coord_system=cs,
+            )
+        if coord.name() in ("longitude", "grid_longitude"):
             lon = iris.coords.DimCoord(
                 np.linspace(lonlim[0], lonlim[1], nlon),
-                standard_name='longitude',
-                units=coord.units, coord_system=cs)
+                standard_name="longitude",
+                units=coord.units,
+                coord_system=cs,
+            )
 
     dtype = rot_cube.data.dtype
     if rot_cube.ndim == 2:
         reg_cube = iris.cube.Cube(
             np.empty((nlat, nlon), dtype),
             # np.zeros((nlat, nlon), dtype),
-            dim_coords_and_dims=[(lat, 0), (lon, 1)])
+            dim_coords_and_dims=[(lat, 0), (lon, 1)],
+        )
     elif rot_cube.ndim == 3:
         reg_cube = iris.cube.Cube(
             np.empty((nlev, nlat, nlon), dtype),
             # np.zeros((nlev, nlat, nlon), dtype),
-            dim_coords_and_dims=[(lev, 0), (lat, 1), (lon, 2)])
+            dim_coords_and_dims=[(lev, 0), (lat, 1), (lon, 2)],
+        )
     else:
         raise NotImplementedError(
-            'Multi-dimensional cube (>3) not supported at this time')
+            "Multi-dimensional cube (>3) not supported at this time"
+        )
 
     return reg_cube
 
 
-def rotpol2regular(rot_cube, nearest=False,
-                   latlim=None, lonlim=None, nlat=None, nlon=None):
+def rotpol2regular(
+    rot_cube, nearest=False, latlim=None, lonlim=None, nlat=None, nlon=None
+):
     """convert a cube from rotated pole grid to regular grid.
 
     Parameters
@@ -196,12 +210,13 @@ def rotpol2regular(rot_cube, nearest=False,
     """
     # Create a template cube with regular grid
     reg_cube = reg_cube_template(
-        rot_cube, latlim=latlim, lonlim=lonlim, nlat=nlat, nlon=nlon)
+        rot_cube, latlim=latlim, lonlim=lonlim, nlat=nlat, nlon=nlon
+    )
 
     if nearest is False:
-        scheme = iris.analysis.Linear(extrapolation_mode='mask')
+        scheme = iris.analysis.Linear(extrapolation_mode="mask")
     else:
-        scheme = iris.analysis.Nearest(extrapolation_mode='mask')
+        scheme = iris.analysis.Nearest(extrapolation_mode="mask")
 
     # TODO: Remove derived coordinate altitude from cube or add orography cube
     # to the cube
@@ -213,8 +228,8 @@ def rotpol2regular(rot_cube, nearest=False,
 
     reg_cube = rot_cube.regrid(reg_cube, scheme)
 
-    print('ROT CUBE: ', rot_cube)
-    print('REG CUBE: ', reg_cube)
+    print("ROT CUBE: ", rot_cube)
+    print("REG CUBE: ", reg_cube)
 
     # Re-grid cube with specific scheme
     return reg_cube
@@ -227,16 +242,16 @@ def demo_cube_conversion():
     # -------------------------------------------------------------------------
 
     # Read a sample UKV surface air temperature data in rotated pole grid
-    pp_file = os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528.pp')
+    pp_file = os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528.pp")
     rot_cube = iris.load_cube(pp_file)
 
     iris.save(
         rot_cube,
-        os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528_rot.nc'),
-        zlib=True
+        os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528_rot.nc"),
+        zlib=True,
     )
 
-    coastlines_kw = dict(resolution='10m', linewidth=0.5)
+    coastlines_kw = dict(resolution="10m", linewidth=0.5)
 
     # Plot the original cube
     qplt.pcolormesh(rot_cube)
@@ -252,11 +267,12 @@ def demo_cube_conversion():
     # -------------------------------------------------------------------------
     rlon_lim, rlat_lim = coord_reg2rot([-6, 2], [50, 55])
     sub_rot_cube = rot_cube.intersection(
-        grid_longitude=rlon_lim, grid_latitude=rlat_lim)
+        grid_longitude=rlon_lim, grid_latitude=rlat_lim
+    )
     iris.save(
         sub_rot_cube,
-        os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528_sub_rot.nc'),
-        zlib=True
+        os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528_sub_rot.nc"),
+        zlib=True,
     )
 
     qplt.pcolormesh(sub_rot_cube)
@@ -269,8 +285,8 @@ def demo_cube_conversion():
     reg_cube = rotpol2regular(rot_cube)
     iris.save(
         reg_cube,
-        os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528_reg.nc'),
-        zlib=True
+        os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528_reg.nc"),
+        zlib=True,
     )
 
     qplt.pcolormesh(reg_cube)
@@ -282,11 +298,12 @@ def demo_cube_conversion():
     # (subset on-the-fly)
     # -------------------------------------------------------------------------
     sub_reg_cube = rotpol2regular(
-        rot_cube, latlim=[50, 55], lonlim=[-6, 2], nlat=320, nlon=512)
+        rot_cube, latlim=[50, 55], lonlim=[-6, 2], nlat=320, nlon=512
+    )
     iris.save(
         sub_reg_cube,
-        os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528_sub_reg.nc'),
-        zlib=True
+        os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528_sub_reg.nc"),
+        zlib=True,
     )
 
     qplt.pcolormesh(sub_reg_cube)
@@ -298,11 +315,12 @@ def demo_cube_conversion():
     # (larger than the original domain)
     # -------------------------------------------------------------------------
     sub_reg_cube = rotpol2regular(
-        rot_cube, latlim=[48, 61], lonlim=[-14, 6], nlat=260, nlon=400)
+        rot_cube, latlim=[48, 61], lonlim=[-14, 6], nlat=260, nlon=400
+    )
     iris.save(
         sub_reg_cube,
-        os.path.expandvars('$SCRATCH/test/UKV_OP_03_20180528_sup_reg.nc'),
-        zlib=True
+        os.path.expandvars("$SCRATCH/test/UKV_OP_03_20180528_sup_reg.nc"),
+        zlib=True,
     )
 
     qplt.pcolormesh(sub_reg_cube)
@@ -311,9 +329,9 @@ def demo_cube_conversion():
     plt.show()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # demo_cube_conversion()
-    pp_file = os.path.expandvars('$SCRATCH/test/20180607T0300Z.pp')
+    pp_file = os.path.expandvars("$SCRATCH/test/20180607T0300Z.pp")
     cube = iris.load(pp_file)
     # print(cube)
 
@@ -324,8 +342,9 @@ if __name__ == '__main__':
             print(cub)
             iris.save(
                 rotpol2regular(cub),
-                os.path.expandvars('$SCRATCH/test/') + cub.name() + '.nc',
-                zlib=True)
+                os.path.expandvars("$SCRATCH/test/") + cub.name() + ".nc",
+                zlib=True,
+            )
             # reg_cub.append(rotpol2regular(cub))
             # reg_cub.append(rotpol2regular(
             #     cub, latlim=(50, 55), lonlim=(-6, 2), nlat=333, nlon=533)

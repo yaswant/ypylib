@@ -1,26 +1,26 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 Scientific Data Format parser.
 
 """
-from __future__ import print_function
-from builtins import object
-from past.builtins import basestring
-from future.utils import iteritems
+
 import collections
 import os
-import numpy as np
+
 import h5py
+import numpy as np
+
 try:
+    from pyhdf.error import HDF4Error
     from pyhdf.HDF import HDF
     from pyhdf.SD import SD, SDC
     from pyhdf.VS import VS  # noqa
-    from pyhdf.error import HDF4Error
+
     h4err = None
 except ImportError as h4err:  # noqa
     pass
 from ypylib.utils import log
+
 # from datetime import datetime
 # import pdb
 
@@ -29,10 +29,9 @@ __author__ = "Yaswant Pradhan"
 
 # Real Missing Data Indicator
 RMDI = -1073741824.0
-# basestring = str
 
 
-class h4Parse(object):
+class h4Parse:
     """A pyhdf interface to parse hdf4 file.
 
     Examples
@@ -46,9 +45,9 @@ class h4Parse(object):
         # if hdf4import is False:
         if h4err:
             raise ImportError(
-                "{}, which is required to read '{}'".format(
-                    h4err, os.path.basename(filename)))
-        self.sds = ''
+                f"{h4err}, which is required to read '{os.path.basename(filename)}'"
+            )
+        self.sds = ""
         self.items = []
         self.attr = []
         self.filename = filename
@@ -74,7 +73,7 @@ class h4Parse(object):
                 self.items.append((k, v[1]))
             h4.end()
         except HDF4Error as e:
-            raise HDF4Error('{}: {}'.format(e, self.filename))
+            raise HDF4Error(f"{e}: {self.filename}")
 
     def get_sds(self, fieldnames=None):
         """Return specific or all SDS in the hdf file as dictionary.
@@ -89,15 +88,15 @@ class h4Parse(object):
         """
 
         # Convert scalar fieldnames to sequence
-        if isinstance(fieldnames, basestring):
+        if isinstance(fieldnames, str):
             fieldnames = (fieldnames,)
 
         # Open file to read SDs
         try:
             h4 = SD(self.filename, mode=SDC.READ)
             sclinfo = None
-            if 'Slope_and_Offset_Usage' in h4.attributes():
-                sclinfo = 'Slope_and_Offset_Usage'
+            if "Slope_and_Offset_Usage" in h4.attributes():
+                sclinfo = "Slope_and_Offset_Usage"
 
             # Get all available SDS from file if fieldnames in not given
             if fieldnames is None:
@@ -114,7 +113,7 @@ class h4Parse(object):
                     attrs[sclinfo] = h4.attributes()[sclinfo]
 
                 sds[key] = attrs
-                sds[key]['data'] = h4.select(key).get()
+                sds[key]["data"] = h4.select(key).get()
 
             # Close hdf interface
             h4.end()
@@ -159,33 +158,36 @@ class h4Parse(object):
             raise HDF4Error(e)
         return vdata
 
-    def get_scaled(self, fieldnames=[]):
+    def get_scaled(self, fieldnames=None):
         """Return scaled data assuming that scale_factor and add_offset are
         available in dataset attributes.
 
         Not a general purpose method, so should be used with caution.
         """
+        if fieldnames is None:
+            fieldnames = []
         temp = self.get_sds(fieldnames)
         print(fieldnames)
         scaled = dict.fromkeys(list(temp), None)
         fillvalue = {}
         for k in scaled:
             # see h4.attributes()['Slope_and_Offset_Usage']
-            fillvalue[k] = temp[k]['_FillValue']
-            scaled[k] = temp[k]['data'] * (
-                temp[k]['scale_factor'] - temp[k]['add_offset'])
+            fillvalue[k] = temp[k]["_FillValue"]
+            scaled[k] = temp[k]["data"] * (
+                temp[k]["scale_factor"] - temp[k]["add_offset"]
+            )
 
-            w = np.where(temp[k]['data'] == fillvalue[k])
+            w = np.where(temp[k]["data"] == fillvalue[k])
             scaled[k][w] = fillvalue[k]
 
         # Add FillValues information
-        scaled['_FillValues'] = fillvalue
+        scaled["_FillValues"] = fillvalue
 
         # Return scaled datasets dictionary
         return scaled
 
 
-class h5Parse(object):
+class h5Parse:
     """Represents structure of a single (simple) HDF5 file.
 
     Last update: June 2017 yaswant.pradhan
@@ -228,7 +230,7 @@ class h5Parse(object):
         --------
         methods ls(), get_data(), get_dslist(), imshow()
         """
-        self.verbose = kw.get('verbose', None)
+        self.verbose = kw.get("verbose", None)
         self.items = []
         self.groups = []
         self.datasets = []
@@ -251,29 +253,33 @@ class h5Parse(object):
         """Check filename is a valid (hdf5) file."""
         try:
             open(self.filename)
-        except IOError as e:
-            raise IOError(e)
+        except OSError as e:
+            raise OSError(e)
         finally:
             if not h5py.is_hdf5(self.filename):
-                err = "HDF5Error: not a valid HDF5: '{}'".format(self.filename)
-                raise IOError(err)
+                err = f"HDF5Error: not a valid HDF5: '{self.filename}'"
+                raise OSError(err)
 
     def _populate_items(self):
         """Self contained function to populate items in hdf5 file."""
+
         def list_objects(name, obj):
             if isinstance(obj, h5py.Group):
                 self.items.append(name)
                 self.groups.append(name)
-            if isinstance(obj, h5py.SoftLink) or \
-                isinstance(obj, h5py.ExternalLink) or \
-                    isinstance(obj, h5py.HardLink):
+            if (
+                isinstance(obj, h5py.SoftLink)
+                or isinstance(obj, h5py.ExternalLink)
+                or isinstance(obj, h5py.HardLink)
+            ):
                 self.items.append(name)
             elif isinstance(obj, h5py.Dataset):
                 self.items.append(name)
                 self.datasets.append(name)
             else:
                 pass
-        with h5py.File(self.filename, mode='r') as h5f:
+
+        with h5py.File(self.filename, mode="r") as h5f:
             h5f.visititems(list_objects)
         # sort items, groups and datasets
         self.items = sorted(self.items)
@@ -301,37 +307,39 @@ class h5Parse(object):
             self.items.append(obj.name)
         # and attributes
         # for key, val in obj.attrs.iteritems():
-        for key, val in iteritems(obj.attrs):
-            print("    %s: %s" % (key, val))
+        for key, val in obj.attrs.items():
+            print(f"    {key}: {val}")
 
-    def _print_h5_dsets(self, obj, offset=''):
+    def _print_h5_dsets(self, obj, offset=""):
         """Print data structure of a h5/nc4 file."""
         if isinstance(obj, h5py.File):
             if self.verbose is True:
-                print(obj.file, '(File)', obj.name)
-        elif isinstance(obj, h5py.Group) or \
-            isinstance(obj, h5py.SoftLink) or \
-            isinstance(obj, h5py.ExternalLink) or \
-                isinstance(obj, h5py.HardLink):
+                print(obj.file, "(File)", obj.name)
+        elif (
+            isinstance(obj, h5py.Group)
+            or isinstance(obj, h5py.SoftLink)
+            or isinstance(obj, h5py.ExternalLink)
+            or isinstance(obj, h5py.HardLink)
+        ):
             pass
         elif isinstance(obj, h5py.Dataset):
             # self.items.append(obj.name)
             if self.verbose is True:
                 print(obj.name, "\t", obj.shape, obj.dtype)
         else:
-            print('WARNING: Unknown item in HDF5 file', obj.name)
+            print("WARNING: Unknown item in HDF5 file", obj.name)
             # sys.exit("Execution terminated.")
             raise Exception
 
         if isinstance(obj, h5py.File) or isinstance(obj, h5py.Group):
             # for _key, val in sorted(dict(obj).iteritems()):
-            for _key, val in sorted(iteritems(dict(obj))):
+            for _key, val in sorted(dict(obj).items()):
                 # if self.verbose is True: print offset,
                 # self._print_h5_dsets(val, offset + '')
                 try:
-                    self._print_h5_dsets(val, offset + '')
+                    self._print_h5_dsets(val, offset + "")
                 except UserWarning:
-                    print("** Skipping: {} **".format(_key))
+                    print(f"** Skipping: {_key} **")
                     pass
 
     def ls(self):
@@ -345,7 +353,7 @@ class h5Parse(object):
 
         """
         self.verbose = True
-        with h5py.File(self.filename, mode='r') as h5f:
+        with h5py.File(self.filename, mode="r") as h5f:
             h5f.visititems(self._print_items)
 
     def lsd(self):
@@ -359,7 +367,7 @@ class h5Parse(object):
         >>> h5_parse(h5file).datasets  # for all datasets
         """
         self.verbose = True
-        with h5py.File(self.filename, mode='r') as h5f:
+        with h5py.File(self.filename, mode="r") as h5f:
             self._print_h5_dsets(h5f)
 
     def lsattr(self):
@@ -374,11 +382,14 @@ class h5Parse(object):
         """
         h5py_version = h5py.version.version_tuple
         if h5py_version[0] >= 2 and h5py_version[1] >= 3:
-            with h5py.File(self.filename, mode='r') as h5f:
+            with h5py.File(self.filename, mode="r") as h5f:
                 h5f.visititems(self._print_items)
         else:
-            print("VersionError: lsattr() requires h5py version >=2.3 "
-                  "but installed version is", h5py.version.version)
+            print(
+                "VersionError: lsattr() requires h5py version >=2.3 "
+                "but installed version is",
+                h5py.version.version,
+            )
 
     def get_dslist(self):
         """Return all valid datasets in hdf5 file as a list.
@@ -397,7 +408,7 @@ class h5Parse(object):
         >>> dataset_list = h5_parse(h5file).datasets
         """
         self.verbose = False
-        with h5py.File(self.filename, mode='r') as h5f:
+        with h5py.File(self.filename, mode="r") as h5f:
             self._print_h5_dsets(h5f)
         return self.datasets
 
@@ -436,16 +447,15 @@ class h5Parse(object):
         odict = collections.OrderedDict() if order else {}
         if dsname is None:
             dsname = self.get_dslist()
-        elif isinstance(dsname, basestring):
+        elif isinstance(dsname, str):
             dsname = (dsname,)
 
-        with h5py.File(self.filename, mode='r') as h5f:
+        with h5py.File(self.filename, mode="r") as h5f:
             for item in dsname:
                 try:
                     odict.update({item: h5f[item][:]})
                 except KeyError:
-                    log.error('%s: No such variable in %s', item,
-                              self.filename)
+                    log.error("%s: No such variable in %s", item, self.filename)
         return odict
 
     def get_attr(self, dsname=None):
@@ -454,10 +464,10 @@ class h5Parse(object):
 
         if dsname is None:
             dsname = self.get_dslist()
-        elif isinstance(dsname, basestring):
+        elif isinstance(dsname, str):
             dsname = (dsname,)
 
-        with h5py.File(self.filename, mode='r') as h5f:
+        with h5py.File(self.filename, mode="r") as h5f:
             for item in dsname:
                 tmp = {}
                 try:
@@ -466,8 +476,7 @@ class h5Parse(object):
                         tmp.update({k: vatts[k]})
                     attr.update({item: tmp})
                 except KeyError:
-                    log.error('%s: No such variable in %s', item,
-                              self.filename)
+                    log.error("%s: No such variable in %s", item, self.filename)
         return attr
 
     def __exit__(self, type, value, traceback):
@@ -501,21 +510,21 @@ def load_nc(filename, variables=None, verb=False, gattr=False, order=False):
 
     """
     from netCDF4 import Dataset
-    out = collections.OrderedDict() if order else {}
-    with Dataset(filename, 'r') as nc:
 
+    out = collections.OrderedDict() if order else {}
+    with Dataset(filename, "r") as nc:
         # Dimensions
         if verb:
             dims = nc.dimensions
-            print('dimensions:')
+            print("dimensions:")
             for j in dims:
-                print('   {} = {}'.format(dims[j].name, dims[j].size))
-            print('loaded variables:')
+                print(f"   {dims[j].name} = {dims[j].size}")
+            print("loaded variables:")
 
         # Parse variable names
         if variables is None:
             variables = list(nc.variables.keys())
-        elif isinstance(variables, basestring):
+        elif isinstance(variables, str):
             variables = (variables,)
 
         # Iterate through requested variables and update out dictionary
@@ -526,28 +535,25 @@ def load_nc(filename, variables=None, verb=False, gattr=False, order=False):
                 # be verbose?
                 if verb:
                     # Variable name, dims, type, data type
-                    print('   {} {} {} {}'.format(
-                        item,
-                        nc.variables[item].dimensions,
-                        type(nc.variables[item][:]),
-                        nc.variables[item].dtype))
+                    print(
+                        f"   {item} {nc.variables[item].dimensions} {type(nc.variables[item][:])} {nc.variables[item].dtype}"
+                    )
 
                     # Variable Attributes
                     for key in sorted(nc.variables[item].ncattrs()):
-                        print('      {}: {}'.format(
-                            key, getattr(nc.variables[item], key)))
+                        print(f"      {key}: {getattr(nc.variables[item], key)}")
 
             except KeyError:
-                log.error('%s: No such variable in %s', item, filename)
+                log.error("%s: No such variable in %s", item, filename)
 
         # Global attributes
         if gattr:
-            print('\n// global attributes:')
+            print("\n// global attributes:")
             if len(nc.ncattrs()) == 0:
                 print(None)
             else:
                 for attr in sorted(nc.ncattrs()):
-                    print('      :{} = {}'.format(attr, getattr(nc, attr)))
+                    print(f"      :{attr} = {getattr(nc, attr)}")
     # Return data dict
     return out
 
@@ -556,10 +562,11 @@ def load_nc(filename, variables=None, verb=False, gattr=False, order=False):
 h4_parse = h4Parse
 h5_parse = h5Parse
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     pass
     h4file = os.path.expandvars(
-        '$SCRATCH/61/MYD04_L2/Recent/MYD04_L2.A2022075.0900.061.2022075135025.NRT.hdf')
+        "$SCRATCH/61/MYD04_L2/Recent/MYD04_L2.A2022075.0900.061.2022075135025.NRT.hdf"
+    )
     h4 = h4Parse(h4file)
-    x = h4.get_sds(['Deep_Blue_Number_Pixels_Used_550_Land', 'Solar_Zenith'])
+    x = h4.get_sds(["Deep_Blue_Number_Pixels_Used_550_Land", "Solar_Zenith"])
     print(list(x.keys()))
