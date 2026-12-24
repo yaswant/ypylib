@@ -22,3 +22,7 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor

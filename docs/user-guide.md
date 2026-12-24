@@ -41,8 +41,8 @@ print(stats.rmse(np.zeros(3), np.array([1.0, 2.0, 3.0])))
 ```python
 from ypylib import utils
 
-utils.doy2ymd(2024, 60)           # datetime(2024, 2, 29)
-utils.nearest([1, 5, 9], 6)       # 5
+utils.doy2ymd(2024, 60)  # datetime(2024, 2, 29)
+utils.nearest([1, 5, 9], 6)  # 5
 cmap_r = utils.reverse_cmap("viridis")
 ```
 
@@ -52,10 +52,14 @@ cmap_r = utils.reverse_cmap("viridis")
 import numpy as np
 from ypylib.utils import XYZ
 
-x, y, z = np.random.randint(60, 100, 500), np.random.randint(0, 40, 500), np.random.normal(3, 1, 500)
+x, y, z = (
+    np.random.randint(60, 100, 500),
+    np.random.randint(0, 40, 500),
+    np.random.normal(3, 1, 500),
+)
 xyz = XYZ(x, y, z)
 xyz.scatter().show()
-xyz.mapdata(delta=(2, 2), plt_type="pcolormesh").show()   # needs cartopy
+xyz.mapdata(delta=(2, 2), plt_type="pcolormesh").show()  # needs cartopy
 ```
 
 See [examples/utils_xyz.py](https://github.com/yaswant/ypylib/blob/master/examples/utils_xyz.py)
@@ -74,6 +78,6 @@ u, v = ScalarWind(10.0, 270.0).uv()
 ```python
 from ypylib import mplconfigx
 
-mplconfigx.load()   # apply custom rcParams
+mplconfigx.load()  # apply custom rcParams
 mplconfigx.reset()
 ```
