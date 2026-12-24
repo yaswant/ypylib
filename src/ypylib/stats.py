@@ -2,11 +2,14 @@
 :author: yaswant.pradhan
 :copyright: Crown copyright. Met Office.
 """
-import numpy as np
-from scipy import stats
+
 from math import log
 from random import randint
-from scipy.ndimage.filters import uniform_filter1d
+
+import numpy as np
+from scipy import stats
+from scipy.ndimage import uniform_filter1d
+
 # from .utils import v_locate
 # from matplotlib import cm
 # import matplotlib.pyplot as plt
@@ -53,7 +56,7 @@ def scale_range(input, min, max):
     return input
 
 
-def smooth(x, window_len=11, window='hanning'):
+def smooth(x, window_len=11, window="hanning"):
     """smooth the data using a window with requested size.
 
     *** Output array is longer by window_len -1 ***
@@ -103,18 +106,19 @@ def smooth(x, window_len=11, window='hanning'):
     if window_len < 3:
         return x
 
-    if window not in ('flat', 'hanning', 'hamming', 'bartlett', 'blackman'):
+    if window not in ("flat", "hanning", "hamming", "bartlett", "blackman"):
         raise ValueError(
-            "Window not 'flat', 'hanning', 'hamming', 'bartlett', 'blackman'")
+            "Window not 'flat', 'hanning', 'hamming', 'bartlett', 'blackman'"
+        )
 
-    s = np.r_[x[window_len - 1:0:-1], x, x[-2:-window_len - 1:-1]]
+    s = np.r_[x[window_len - 1 : 0 : -1], x, x[-2 : -window_len - 1 : -1]]
     # print(len(s))
-    if window == 'flat':  # moving average
-        w = np.ones(window_len, 'd')
+    if window == "flat":  # moving average
+        w = np.ones(window_len, "d")
     else:
-        w = eval('np.' + window + '(window_len)')
+        w = eval("np." + window + "(window_len)")
 
-    y = np.convolve(w / w.sum(), s, mode='valid')
+    y = np.convolve(w / w.sum(), s, mode="valid")
     return y
 
 
@@ -132,7 +136,7 @@ def running_mean(x, N):
 
 
 def stat2(x, y):
-    """Statistical comparison between two series.
+    r"""Statistical comparison between two series.
 
     For verification of prediction against truth use x as truth and y as
     predicted variable.
@@ -141,19 +145,16 @@ def stat2(x, y):
         - Multi-dimensional input arrays are flattened
         - Invalid numbers are removed
 
-    Parameters
-    ----------
+    Parameters :
     x : array of numbers, reference
         independent or truth variable containing series of points.
     y : array of numbers, predicted
         dependent or predicted variable containing series of points.
         Multi-dimensional arrays will be flattened
 
-    Returns
-    -------
+    Returns :
     dict
-        Series stats
-        ------------
+        Series stats :
         x_min, y_min :
             Series minimum value of reference (x), predicted (y)
         x_max, y_max :
@@ -169,8 +170,7 @@ def stat2(x, y):
         x_kurt, y_kurt :
             Kurtosis of reference (x), predicted (y)
 
-        Bias vs reference
-        -----------------
+        Bias vs reference :
         bias :
             Mean bias
             mean(y - x)
@@ -185,10 +185,9 @@ def stat2(x, y):
             sum(y - x) / sum(x)  or bias / mean(x)
         nmbf :
             Normalised mean bias factor
-            bias / mean(x|y) for bias >=0|<0
+            bias / mean(x\|y) for bias >=0\|<0
 
-        Error vs reference
-        ------------------
+        Error vs reference :
         rmse :
             Root mean square difference
             sqrt(mean( (y - x)**2) )
@@ -197,19 +196,18 @@ def stat2(x, y):
             rmse / mean(x)
         nme :
             Normalised mean absolute error
-            |sum(y - x)| / sum(x)
+            \|sum(y - x)\| / sum(x)
         nmef :
             Normalised mean absolute error factor (doi:10.1002/asl.125)
-            sum(|y - x|) / sum(x|y) for bias >=0|<0
+            sum(\|y - x\|) / sum(x\|y) for bias >=0\|<0
         urmse :
             Unbiased root mean square difference
             sqrt(rmse**2 - bias**2)
         fge :
             Fractional gross error
-            2 * mean(|(y - x) / (y + x)|)
+            2 * mean(\|(y - x) / (y + x)\|)
 
-        Goodness of fit
-        ---------------
+        Goodness of fit :
         slope :
             Slope of linear regression fit
         intercept :
@@ -225,14 +223,13 @@ def stat2(x, y):
         p_spearman:
             p-value for Rank correlation
 
-        Skill metrics
-        -------------
+        Skill metrics :
         ss :
             Murphy skill score
             1 - (rmse**2 / var(x))
         d :
             Willmott accuracy index
-            1 - ( sum(y - x) / sum( |y - mean(x)| + |x - mean(x)|)**2)
+            1 - ( sum(y - x) / sum( \|y - mean(x)\| + \|x - mean(x)\|)**2)
 
         count :
             Number of pairs
@@ -261,7 +258,7 @@ def stat2(x, y):
     # 4: stderr (of the estimated gradient)
     fit = stats.linregress(x, y)
 
-    rmse = np.sqrt(np.mean((y - x)**2))
+    rmse = np.sqrt(np.mean((y - x) ** 2))
     bias = np.mean(y - x)
     med_bias = np.median(y - x)
     # normalised mean bias factor (nmbf) and normalised mean absolute error
@@ -272,35 +269,41 @@ def stat2(x, y):
     # nmbf = [1 - pred.sum/obs.sum, pred.sum/obs.sum - 1][bias >= 0]
 
     return {
-        'x_min': xd[1][0], 'y_min': yd[1][0],
-        'x_max': xd[1][1], 'y_max': yd[1][1],
-        'x_med': np.median(x), 'y_med': np.median(y),
-        'x_avg': xd[2], 'y_avg': yd[2],
-        'x_var': xd[3], 'y_var': yd[3],
-        'x_skew': xd[4], 'y_skew': yd[4],
-        'x_kurt': xd[5], 'y_kurt': yd[5],
-        'bias': bias,
-        'med_bias': med_bias,
-        'rel_bias': bias / xd[2],
-        'nmb': np.sum(y - x) / np.sum(x),
-        'nmbf': bias / [yd[2], xd[2]][bias >= 0],
-        'rmse': rmse,
-        'rel_rmse': rmse / xd[2],
-        'urmse': np.sqrt(rmse**2 - bias**2),
-        'nme': np.abs(np.sum(y - x)) / np.sum(x),
-        'nmef': np.sum(np.abs(y - x)) / [np.sum(y), np.sum(x)][bias >= 0],
-        'fge': 2.0 * np.mean(np.abs((y - x) / (y + x))),
-        'r_spearman': rs_p[0],
-        'p_spearman': rs_p[1],
-        'slope': fit[0],
-        'intercept': fit[1],
-        'r_value': fit[2],
-        'p_value': fit[3],
-        'std_err': fit[4],
-        'ss': 1 - (rmse**2 / xd[3]),
-        'd': 1 - (np.sum(y - x) /
-                  np.sum((np.abs(y - xd[2]) + np.abs(x - xd[2]))**2)),
-        'count': xd[0]
+        "x_min": xd[1][0],
+        "y_min": yd[1][0],
+        "x_max": xd[1][1],
+        "y_max": yd[1][1],
+        "x_med": np.median(x),
+        "y_med": np.median(y),
+        "x_avg": xd[2],
+        "y_avg": yd[2],
+        "x_var": xd[3],
+        "y_var": yd[3],
+        "x_skew": xd[4],
+        "y_skew": yd[4],
+        "x_kurt": xd[5],
+        "y_kurt": yd[5],
+        "bias": bias,
+        "med_bias": med_bias,
+        "rel_bias": bias / xd[2],
+        "nmb": np.sum(y - x) / np.sum(x),
+        "nmbf": bias / [yd[2], xd[2]][bias >= 0],
+        "rmse": rmse,
+        "rel_rmse": rmse / xd[2],
+        "urmse": np.sqrt(rmse**2 - bias**2),
+        "nme": np.abs(np.sum(y - x)) / np.sum(x),
+        "nmef": np.sum(np.abs(y - x)) / [np.sum(y), np.sum(x)][bias >= 0],
+        "fge": 2.0 * np.mean(np.abs((y - x) / (y + x))),
+        "r_spearman": rs_p[0],
+        "p_spearman": rs_p[1],
+        "slope": fit[0],
+        "intercept": fit[1],
+        "r_value": fit[2],
+        "p_value": fit[3],
+        "std_err": fit[4],
+        "ss": 1 - (rmse**2 / xd[3]),
+        "d": 1 - (np.sum(y - x) / np.sum((np.abs(y - xd[2]) + np.abs(x - xd[2])) ** 2)),
+        "count": xd[0],
     }
 
 
@@ -311,15 +314,45 @@ def compare(x, y):
     y = np.array(y).flatten()
 
     result = collections.namedtuple(
-        'Stat2',
-        ['bias', 'bias_median', 'bias_norm_mean', 'bias_norm_mean_factor',
-         'bias_relative', 'count', 'fractional_gross_error', 'intercept',
-         'normalised_mean_error', 'normalised_mean_error_factor',
-         'murphy_skill_score', 'p_linear', 'p_rank', 'r_linear', 'r_rank',
-         'rmse', 'rmse_relative', 'rmse_unbiased', 'slope', 'standard_error',
-         'willmott_index',
-         'xmin', 'xmedian', 'xmean', 'xmax', 'xvar', 'xskew', 'xkurt',
-         'ymin', 'ymedian', 'ymean', 'ymax', 'yvar', 'yskew', 'ykurt'])
+        "Stat2",
+        [
+            "bias",
+            "bias_median",
+            "bias_norm_mean",
+            "bias_norm_mean_factor",
+            "bias_relative",
+            "count",
+            "fractional_gross_error",
+            "intercept",
+            "normalised_mean_error",
+            "normalised_mean_error_factor",
+            "murphy_skill_score",
+            "p_linear",
+            "p_rank",
+            "r_linear",
+            "r_rank",
+            "rmse",
+            "rmse_relative",
+            "rmse_unbiased",
+            "slope",
+            "standard_error",
+            "willmott_index",
+            "xmin",
+            "xmedian",
+            "xmean",
+            "xmax",
+            "xvar",
+            "xskew",
+            "xkurt",
+            "ymin",
+            "ymedian",
+            "ymean",
+            "ymax",
+            "yvar",
+            "yskew",
+            "ykurt",
+        ],
+    )
 
     # remove invalid points from both series
     valid = np.where(np.isfinite(x) & np.isfinite(y))
@@ -328,7 +361,7 @@ def compare(x, y):
     yd = stats.describe(y, axis=None)
     rs_p = stats.spearmanr(x, y)
     fit = stats.linregress(x, y)
-    rmse = np.sqrt(np.mean((y - x)**2))
+    rmse = np.sqrt(np.mean((y - x) ** 2))
     bias = np.mean(y - x)
     med_bias = np.median(y - x)
 
@@ -341,7 +374,9 @@ def compare(x, y):
     result.fractional_gross_error = 2.0 * np.mean(np.abs((y - x) / (y + x)))
     result.intercept = fit[1]
     result.normalised_mean_error = np.abs(np.sum(y - x)) / np.sum(x)
-    result.normalised_mean_error_factor = np.sum(np.abs(y - x)) / [np.sum(y), np.sum(x)][bias >= 0]  # noqa
+    result.normalised_mean_error_factor = (
+        np.sum(np.abs(y - x)) / [np.sum(y), np.sum(x)][bias >= 0]
+    )  # noqa
     result.murphy_skill_score = 1 - (rmse**2 / xd[3])
     result.p_linear = fit[3]
     result.p_rank = rs_p[0]
@@ -352,7 +387,9 @@ def compare(x, y):
     result.rmse_unbiased = np.sqrt(rmse**2 - bias**2)
     result.slope = fit[0]
     result.standard_error = fit[4]
-    result.willmott_index = 1 - (np.sum(y - x) / np.sum((np.abs(y - xd[2]) + np.abs(x - xd[2]))**2))  # noqa
+    result.willmott_index = 1 - (
+        np.sum(y - x) / np.sum((np.abs(y - xd[2]) + np.abs(x - xd[2])) ** 2)
+    )  # noqa
     result.xmin = xd[1][0]
     result.xmedian = np.median(x)
     result.xmean = xd[2]
@@ -371,7 +408,7 @@ def compare(x, y):
     return result
 
 
-def bin_xyz(x, y, z, delta=(1., 1.), limit=None, globe=False, order=False):
+def bin_xyz(x, y, z, delta=(1.0, 1.0), limit=None, globe=False, order=False):
     """Bin (average) irregular 1D data (triplets) on to 2D plane.
 
     *** DEPRECATED *** Use ypylib.utils.XYZ(...).griddata()
@@ -418,14 +455,16 @@ def bin_xyz(x, y, z, delta=(1., 1.), limit=None, globe=False, order=False):
         delta = [delta, delta]
     x, y, z = np.asarray(x), np.asarray(y), np.asarray(z)
 
-    limit = [[[x.min(), x.max()], [y.min(), y.max()]],
-             [[-180., 180.], [-90., 90.]]][globe]
+    limit = [
+        [[x.min(), x.max()], [y.min(), y.max()]],
+        [[-180.0, 180.0], [-90.0, 90.0]],
+    ][globe]
 
     xs = np.arange(limit[0][0], limit[0][1] + delta[0], delta[0])
     ys = np.arange(limit[1][0], limit[1][1] + delta[1], delta[1])
 
     Hv, xl, yb = np.histogram2d(x, y, weights=z, bins=[xs, ys])  # sum and edge
-    xc, yc = xl[:-1] + delta[0] / 2., yb[:-1] + delta[1] / 2.  # centre of bins
+    xc, yc = xl[:-1] + delta[0] / 2.0, yb[:-1] + delta[1] / 2.0  # centre of bins
     Hn, _, _ = np.histogram2d(x, y, bins=[xs, ys])  # counts
     Hvm = np.ma.masked_where(Hn == 0, Hv)  # mask sum array where count = 0
 
@@ -518,8 +557,7 @@ def normalise(data):
      * data array or list of original data
     """
     normalised = np.asarray(data)
-    return (normalised - normalised.min()) / \
-        (normalised.max() - normalised.min())
+    return (normalised - normalised.min()) / (normalised.max() - normalised.min())
 
 
 def nrand(n=5, low=1, high=49):
@@ -538,10 +576,10 @@ def nrand(n=5, low=1, high=49):
 
 def main():
     from ypylib.utils import doy
-    import numpy as np
+
     assert doy(day=1, month=3, year=2000) == 61, "doy assertion failed."
     assert doy(2013, 10, 10) == 283, "doy assertion failed."
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

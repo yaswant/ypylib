@@ -25,3 +25,10 @@ eggs/
 
 # Sphinx doc builds
 docs/_build/
+
+# uv / virtualenv / tooling
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/

@@ -1,34 +1,34 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 """
 General purpose utilities.
 
 """
-from __future__ import print_function
-import os
-import csv
-import glob
-import errno
-import math
-import socket
-import inspect
-import logging as log
-import numpy as np
-import matplotlib as mpl
-import matplotlib.cm as mpl_cm
+
 import collections
+import csv
+import errno
+import glob
+import logging as log
+import math
+import os
+import socket
 import time
-from sys import platform
-from netCDF4 import Dataset
 from datetime import date, datetime, timedelta
+from sys import platform
+
+import matplotlib as mpl
+import numpy as np
+from matplotlib import pyplot as plt
+from netCDF4 import Dataset
+from packaging import version
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from scipy.stats import describe, binned_statistic_2d
-from matplotlib import pyplot as plt
+from scipy.stats import binned_statistic_2d, describe
+
 try:
-    from Tkinter import Tk
     from tkFileDialog import askopenfilenames
+    from Tkinter import Tk
 except ImportError:
     from tkinter import Tk
     from tkinter.filedialog import askopenfilenames
@@ -38,22 +38,21 @@ except ImportError:
     Basemap = None
 try:
     import cartopy
-    from cartopy.mpl.gridliner import LONGITUDE_FORMATTER, LATITUDE_FORMATTER
+    from cartopy.mpl.gridliner import LATITUDE_FORMATTER, LONGITUDE_FORMATTER
 except ImportError:
     cartopy = None
 log.basicConfig(
-    format='%(asctime)s %(levelname)s: %(message)s',
-    datefmt='%F %T', level=log.INFO)
+    format="%(asctime)s %(levelname)s: %(message)s", datefmt="%F %T", level=log.INFO
+)
 # To log debug messages, call
 # >>> log.getLogger().setLevel(log.DEBUG)
-from packaging import version
 
 __version__ = "1.0"
 __author__ = "Yaswant Pradhan"
 _tstart_stack = []  # forf tic2() toc2()
 
 
-class Convert(object):
+class Convert:
     """
     Simple unit converter
 
@@ -123,19 +122,21 @@ class Convert(object):
 
             1/[cos(sol_zen) + 0.50572(96.07995-sol_zen)^-1.6364]
         """
-        corrected_cosine = np.cos(np.radians(self.value)) + \
-            0.50572 * (96.07995 - self.value)**-1.6364
+        corrected_cosine = (
+            np.cos(np.radians(self.value))
+            + 0.50572 * (96.07995 - self.value) ** -1.6364
+        )
         return 1 / corrected_cosine
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.value = 0
 
 
-class Integer(object):
+class Integer:
     """The usual single-bit operations will work on any Python integer."""
 
     def __init__(self, int_type):
-        super(Integer, self).__init__()
+        super().__init__()
         self.int_type = int_type
 
     def test_bit(self, offset, mask_type=None):
@@ -170,29 +171,29 @@ class Integer(object):
         1
         """
         mask = 1 << offset
-        if mask_type == 'bool':
-            return(self.int_type & mask != 0)
-        elif mask_type in ('int', 'bin'):
-            return(self.int_type & mask != 0) * 1
+        if mask_type == "bool":
+            return self.int_type & mask != 0
+        elif mask_type in ("int", "bin"):
+            return (self.int_type & mask != 0) * 1
         else:
-            return(self.int_type & mask)
+            return self.int_type & mask
 
     def set_bit(self, offset):
         """set_bit() returns an integer with the bit at 'offset' set to 1."""
         mask = 1 << offset
-        return(self.int_type | mask)
+        return self.int_type | mask
 
     def clear_bit(self, offset):
         """clear_bit() returns an integer with the bit at 'offset' cleared."""
         mask = ~(1 << offset)
-        return(self.int_type & mask)
+        return self.int_type & mask
 
     def toggle_bit(self, offset):
         """toggle_bit() returns an integer with the bit at 'offset' inverted,
         0 -> 1 and 1 -> 0.
         """
         mask = 1 << offset
-        return(self.int_type ^ mask)
+        return self.int_type ^ mask
 
 
 class List(list):
@@ -218,10 +219,10 @@ class List(list):
     """
 
     def __new__(self, *args, **kwargs):
-        return super(List, self).__new__(self, args, kwargs)
+        return super().__new__(self, args, kwargs)
 
     def __init__(self, *args, **kwargs):
-        if len(args) == 1 and hasattr(args[0], '__iter__'):
+        if len(args) == 1 and hasattr(args[0], "__iter__"):
             list.__init__(self, args[0])
         else:
             list.__init__(self, args)
@@ -232,7 +233,7 @@ class List(list):
         return self
 
 
-class Timer(object):
+class Timer:
     """A timer class to measure elapsed time as a context manager"""
 
     def __init__(self, name=None):
@@ -258,12 +259,12 @@ class Timer(object):
 
     def __exit__(self, type, value, traceback):
         if self.name:
-            print('[{}]'.format(self.name), end='', flush=True)
+            print(f"[{self.name}]", end="", flush=True)
         tdiff = time.gmtime(time.monotonic() - self.tstart)
-        print(' Elapsed time: {}'.format(time.strftime("%H:%M:%S", tdiff)))
+        print(" Elapsed time: {}".format(time.strftime("%H:%M:%S", tdiff)))
 
 
-class XYZ(object):
+class XYZ:
     """Discrete triplet data (x, y, z) analyser."""
 
     def __init__(self, x, y, z, wrap_lon=False):
@@ -292,7 +293,7 @@ class XYZ(object):
         self.gspacing = (30, 30)
         self.xlab = [0, 0, 0, 1]
         self.ylab = [1, 0, 0, 0]
-        self.cbpad = '10%'
+        self.cbpad = "10%"
         self.G, self.xc, self.yc = None, None, None
 
         # update xlimit based on actual data
@@ -308,11 +309,11 @@ class XYZ(object):
 
     def _get_latts(self, spacing):
         """Get latitude grid mark locations."""
-        return np.arange(-90., 99., spacing)
+        return np.arange(-90.0, 99.0, spacing)
 
     def _get_lonts(self, spacing):
         """Get longitude grid mark locations."""
-        return np.arange(-180., 181., spacing)
+        return np.arange(-180.0, 181.0, spacing)
 
     def bindata(self, **kw):
         """Bin irregular 1D data (triplets) on to 2D plane.
@@ -357,10 +358,10 @@ class XYZ(object):
         >>> z = x * y
         >>> G, xc, yc = XYZ(x, y, z).bindata(delta=[0.1, 0.1])
         """
-        delta = kw.get('delta', self.delta)
-        globe = kw.get('globe', False)
-        order = kw.get('order', False)
-        limit = kw.get('limit', self._get_extent())
+        delta = kw.get("delta", self.delta)
+        globe = kw.get("globe", False)
+        order = kw.get("order", False)
+        limit = kw.get("limit", self._get_extent())
 
         if globe is True:
             limit = self.limit
@@ -373,7 +374,7 @@ class XYZ(object):
         # sum and edges of each bin
         Hv, xl, yb = np.histogram2d(x, y, bins=[xs, ys], weights=z)
         # shift bin edged by 0.5*delta to get centre of bins
-        xc, yc = xl[:-1] + delta[0] / 2., yb[:-1] + delta[1] / 2.
+        xc, yc = xl[:-1] + delta[0] / 2.0, yb[:-1] + delta[1] / 2.0
         # counts for each bin
         Hn, _, _ = np.histogram2d(x, y, bins=[xs, ys])
         # mask sum array where count = 0 i.e. no data in the bin
@@ -384,7 +385,7 @@ class XYZ(object):
         else:
             return Hv / Hn, xc, yc
 
-    def griddata(self, stat='mean', **kw):
+    def griddata(self, stat="mean", **kw):
         """Compute a bi-dimensional binned statistic for one or more sets of
         data.
 
@@ -436,21 +437,21 @@ class XYZ(object):
         try:
             from collections.abc import Sequence
         except ImportError:
-            from collections import Sequence
+            from collections.abc import Sequence
 
-        delta = kw.get('delta', self.delta)
-        globe = kw.get('globe', False)
-        order = kw.get('order', False)
-        limit = kw.get('limit', self._get_extent())
-        norm = kw.get('norm', False)
-        stat = kw.get('method', stat)
+        delta = kw.get("delta", self.delta)
+        globe = kw.get("globe", False)
+        order = kw.get("order", False)
+        limit = kw.get("limit", self._get_extent())
+        norm = kw.get("norm", False)
+        stat = kw.get("method", stat)
         # limit = np.asarray(limit)
 
         # parse stat parameter
         stat = stat.lower()
-        stat = 'sum' if stat in ('sum', 'total') else stat
-        stat = 'mean' if stat in ('avg', 'average', 'mean') else stat
-        stat = 'count' if stat in ('count', 'frequency') else stat
+        stat = "sum" if stat in ("sum", "total") else stat
+        stat = "mean" if stat in ("avg", "average", "mean") else stat
+        stat = "count" if stat in ("count", "frequency") else stat
 
         # if stat in ('sum', 'total'):
         #     stat = 'sum'
@@ -471,7 +472,8 @@ class XYZ(object):
         ys = np.arange(limit[1][0], limit[1][1] + delta[1], delta[1])
 
         stat4 = binned_statistic_2d(
-            self.x, self.y, self.z, statistic=stat, bins=[xs, ys])
+            self.x, self.y, self.z, statistic=stat, bins=[xs, ys]
+        )
 
         # bin edges to bin centres
         xc = (stat4[1][1:] + stat4[1][:-1]) / 2
@@ -479,9 +481,10 @@ class XYZ(object):
         # print(xc.min(), xc.max(), yc.min(), yc.max())
 
         # mask sum, std and count arrays when no data available in the bin
-        if stat in ('count', 'std', 'sum'):
+        if stat in ("count", "std", "sum"):
             count4 = binned_statistic_2d(
-                self.x, self.y, self.z, statistic='count', bins=[xs, ys])
+                self.x, self.y, self.z, statistic="count", bins=[xs, ys]
+            )
             G = np.ma.masked_where(count4[0] == 0, stat4[0])
         else:
             G = np.ma.masked_invalid(stat4[0])
@@ -527,9 +530,9 @@ class XYZ(object):
     def plot(self, **kw):
         """Line plot (x, y, z) as series."""
         _f, ax = plt.subplots(1, figsize=self.figsize)
-        ax.plot(self.x.ravel(), c='r', label='x', **kw)
-        ax.plot(self.y.ravel(), c='g', label='y', **kw)
-        ax.plot(self.z.ravel(), c='b', label='z', **kw)
+        ax.plot(self.x.ravel(), c="r", label="x", **kw)
+        ax.plot(self.y.ravel(), c="g", label="y", **kw)
+        ax.plot(self.z.ravel(), c="b", label="z", **kw)
         plt.legend(ncol=3, borderaxespad=0)
         plt.tight_layout()
         return plt
@@ -537,11 +540,10 @@ class XYZ(object):
     def scatter(self, **kw):
         """Scatter plot (x, y, z) data triplets."""
         _f, ax = plt.subplots(1, figsize=self.figsize)
-        im = ax.scatter(
-            self.x, self.y, c=self.z, lw=0, rasterized=True, **kw)
-        plt.title('xyz.scatter()')
-        plt.xlabel('x')
-        plt.ylabel('y')
+        im = ax.scatter(self.x, self.y, c=self.z, lw=0, rasterized=True, **kw)
+        plt.title("xyz.scatter()")
+        plt.xlabel("x")
+        plt.ylabel("y")
         plt.colorbar(im)
         plt.tight_layout()
         return plt
@@ -554,7 +556,8 @@ class XYZ(object):
         """
         _f, ax = plt.subplots(1, figsize=self.figsize)
         im = ax.hexbin(
-            self.x.ravel(), self.y.ravel(), C=self.z.ravel(), bins=None, **kw)
+            self.x.ravel(), self.y.ravel(), C=self.z.ravel(), bins=None, **kw
+        )
         plt.colorbar(im)
         plt.tight_layout()
         return plt
@@ -564,7 +567,7 @@ class XYZ(object):
         _f, ax = plt.subplots(1, figsize=self.figsize)
         G, xc, yc = self.griddata(delta=delta)
         xx, yy = np.meshgrid(xc, yc)
-        im = ax.pcolormesh(xx, yy, G, shading='flat', **kw)
+        im = ax.pcolormesh(xx, yy, G, shading="flat", **kw)
         plt.colorbar(im)
         plt.tight_layout()
         return plt
@@ -574,7 +577,7 @@ class XYZ(object):
         _f, ax = plt.subplots(1, figsize=self.figsize)
         G, xc, yc = self.griddata(delta=delta)
         im = ax.contour(xc, yc, G, **kw)
-        plt.clabel(im, inline=True, fontsize=6, fmt='%g')
+        plt.clabel(im, inline=True, fontsize=6, fmt="%g")
         return plt
 
     def mapdata(self, use_cartopy=True, **kw):
@@ -740,51 +743,51 @@ class XYZ(object):
 
         """
         if cartopy is None and Basemap is None:
-            raise ImportError('Neither Basemap nor cartopy available.')
+            raise ImportError("Neither Basemap nor cartopy available.")
         if Basemap is None:
             use_cartopy = True
 
-        stat = kw.get('stat', 'mean')
+        stat = kw.get("stat", "mean")
         stat = stat.lower()
-        describe_data = kw.get('describe_data', False)
-        plotype = kw.get('plt_type', 'pcolormesh')
+        describe_data = kw.get("describe_data", False)
+        plotype = kw.get("plt_type", "pcolormesh")
         plotype = plotype.lower()
         # ms = kw.get('markersize', 20)
-        cbaron = kw.get('cb_on', True)
-        cbloc = kw.get('cb_loc', 'bottom')
-        cbpad = kw.get('cb_pad', self.cbpad)
-        cbextend = kw.get('cb_extend', 'neither')
-        cbsz = kw.get('cb_size', '4%')
-        cbtitle = kw.get('cb_title', stat)
-        auto_cbtha = ['right', 'center'][cbextend in ('max', 'both')]
-        cbtha = kw.get('cbt_ha', auto_cbtha)
-        cbtpos = kw.get('cbt_pos', [(0.5, 0.75), (1, 0.75)][cbtha == 'right'])
-        cmap = kw.get('cmap', 'Spectral_r')
-        delta = kw.get('delta', self.delta)
-        drawcountries = kw.get('drawcountries', False)
-        drawstates = kw.get('drawstates', False)
-        drawstates_ind = kw.get('drawstates_ind', False)
-        figsize = kw.get('figsize', self.figsize)
-        fight = kw.get('figheight', self.figheight)
-        gcol = kw.get('gcol', 'gray')
-        gline = kw.get('gline', (None, None))
-        gzorder = kw.get('gzorder', 2)
-        gtc = kw.get('gtextcolor', '#333333')
-        gtf = kw.get('gtfamily', 'monospace')
-        gts = kw.get('gtextsize', 8)
-        globe = kw.get('globe', False)
-        midpoints = kw.get('pc_midpoints', True)
-        show_datapoints = kw.get('show_datapoints', False)
-        datapoint_size = kw.get('datapoint_size', 2)
-        datapoint_color = kw.get('datapoint_size', 'k')
-        show_gridpoints = kw.get('show_gridpoints', False)
-        fillcontinents = kw.get('fillcontinents', False)
-        filloceans = kw.get('filloceans', False)
-        land_color = kw.get('land_color', '#DEDEDE')
-        lake_color = kw.get('lake_color', '#97B6E1')
-        ocean_color = kw.get('ocean_color', '#97B6E1')
-        mask_land = kw.get('mask_land', False)
-        mask_ocean = kw.get('mask_ocean', False)
+        cbaron = kw.get("cb_on", True)
+        cbloc = kw.get("cb_loc", "bottom")
+        cbpad = kw.get("cb_pad", self.cbpad)
+        cbextend = kw.get("cb_extend", "neither")
+        cbsz = kw.get("cb_size", "4%")
+        cbtitle = kw.get("cb_title", stat)
+        auto_cbtha = ["right", "center"][cbextend in ("max", "both")]
+        cbtha = kw.get("cbt_ha", auto_cbtha)
+        cbtpos = kw.get("cbt_pos", [(0.5, 0.75), (1, 0.75)][cbtha == "right"])
+        cmap = kw.get("cmap", "Spectral_r")
+        delta = kw.get("delta", self.delta)
+        drawcountries = kw.get("drawcountries", False)
+        drawstates = kw.get("drawstates", False)
+        drawstates_ind = kw.get("drawstates_ind", False)
+        figsize = kw.get("figsize", self.figsize)
+        fight = kw.get("figheight", self.figheight)
+        gcol = kw.get("gcol", "gray")
+        gline = kw.get("gline", (None, None))
+        gzorder = kw.get("gzorder", 2)
+        gtc = kw.get("gtextcolor", "#333333")
+        gtf = kw.get("gtfamily", "monospace")
+        gts = kw.get("gtextsize", 8)
+        globe = kw.get("globe", False)
+        midpoints = kw.get("pc_midpoints", True)
+        show_datapoints = kw.get("show_datapoints", False)
+        datapoint_size = kw.get("datapoint_size", 2)
+        datapoint_color = kw.get("datapoint_size", "k")
+        show_gridpoints = kw.get("show_gridpoints", False)
+        fillcontinents = kw.get("fillcontinents", False)
+        filloceans = kw.get("filloceans", False)
+        land_color = kw.get("land_color", "#DEDEDE")
+        lake_color = kw.get("lake_color", "#97B6E1")
+        ocean_color = kw.get("ocean_color", "#97B6E1")
+        mask_land = kw.get("mask_land", False)
+        mask_ocean = kw.get("mask_ocean", False)
         zorder, lm_zorder, om_zorder = 1, 1, 1
         if mask_land:
             fillcontinents = True
@@ -794,10 +797,13 @@ class XYZ(object):
             om_zorder = 2
 
         limit = np.array(
-            kw.get('limit', np.array(
-                [[self.x.min(), self.x.max()], [self.y.min(), self.y.max()]])))
+            kw.get(
+                "limit",
+                np.array([[self.x.min(), self.x.max()], [self.y.min(), self.y.max()]]),
+            )
+        )
 
-        mbuf = kw.get('map_buffer', None)
+        mbuf = kw.get("map_buffer", None)
         if mbuf:
             limit += np.array([[-mbuf, mbuf], [-mbuf, mbuf]])
             for i in (0, 1):
@@ -805,86 +811,86 @@ class XYZ(object):
                 limit[1][i] = min(max(limit[1][i], -90), 90)
 
         # - normalise stat
-        norm = kw.get('norm', False)
+        norm = kw.get("norm", False)
 
         if globe is True:
             limit = self.limit
-            gspacing = kw.get('gspacing', self.gspacing)
+            gspacing = kw.get("gspacing", self.gspacing)
         else:
-            auto_gs = (np.floor(limit[0].ptp() / 4),
-                       np.floor(limit[1].ptp() / 4))
-            gspacing = kw.get('gspacing', auto_gs)
+            auto_gs = (np.floor(limit[0].ptp() / 4), np.floor(limit[1].ptp() / 4))
+            gspacing = kw.get("gspacing", auto_gs)
 
-        clip = kw.get('clip', False)
-        mres = kw.get('map_res', 'l')
-        title = kw.get('title', ' ')
-        vmin = kw.get('vmin', self.z.min())
-        vmax = kw.get('vmax', self.z.max())
-        verb = kw.get('verbose', False)
+        clip = kw.get("clip", False)
+        mres = kw.get("map_res", "l")
+        title = kw.get("title", " ")
+        vmin = kw.get("vmin", self.z.min())
+        vmax = kw.get("vmax", self.z.max())
+        verb = kw.get("verbose", False)
 
-        if plotype in ('contour', 'hexbin', 'pcolormesh'):
+        if plotype in ("contour", "hexbin", "pcolormesh"):
             if self.G is None:
                 self.G, self.xc, self.yc = self.griddata(
-                    stat=stat, delta=delta, norm=norm, order=True)
+                    stat=stat, delta=delta, norm=norm, order=True
+                )
             # - 2D grid centres
             xxc, yyc = np.meshgrid(self.xc, self.yc)
 
-            if stat in ('count', 'sum'):
+            if stat in ("count", "sum"):
                 # vmin, vmax = self.G.min(), self.G.max()
-                vmin = kw.get('vmin', self.G.min())
-                vmax = kw.get('vmax', self.G.max())
+                vmin = kw.get("vmin", self.G.min())
+                vmax = kw.get("vmax", self.G.max())
 
         if norm:
             vmin, vmax = 0, 1
-            cbtitle += ' (norm)'
+            cbtitle += " (norm)"
 
         if clip is True:
-            limit[0] = np.clip(limit[0], -180., 180.)
-            limit[1] = np.clip(limit[0], -90., 90.)
+            limit[0] = np.clip(limit[0], -180.0, 180.0)
+            limit[1] = np.clip(limit[0], -90.0, 90.0)
 
         clon = np.mean(limit[0])
         clat = np.mean(limit[1])
-        dx = np.ptp(np.array(limit[0], 'f'))
-        dy = np.ptp(np.array(limit[1], 'f'))
+        dx = np.ptp(np.array(limit[0], "f"))
+        dy = np.ptp(np.array(limit[1], "f"))
         aspect = dx / dy
-        yoff = [1, 0.5][cbloc in ('left', 'right')]
-        figsize = kw.get('figsize', (fight * aspect + 0.5, fight + yoff))
+        yoff = [1, 0.5][cbloc in ("left", "right")]
+        figsize = kw.get("figsize", (fight * aspect + 0.5, fight + yoff))
 
         if verb:
-            log.info('figsize={}'.format(figsize))
+            log.info(f"figsize={figsize}")
 
         # - draw map
-        ax = kw.get('ax', None)
+        ax = kw.get("ax", None)
         if ax is None:
             fig = plt.figure(figsize=figsize)
         else:
             fig = mpl.pyplot.gcf()
 
         if Basemap is None or use_cartopy is True:  # ------------ use cartopy
-
             data_proj = cartopy.crs.PlateCarree()
-            proj = kw.get('projection', data_proj)
+            proj = kw.get("projection", data_proj)
             try:
                 proj_name = proj.__class__.__name__
             except AttributeError:
-                raise AttributeError(
-                    '{} is not a valid ccrs proection class'.format(proj))
+                raise AttributeError(f"{proj} is not a valid ccrs proection class")
 
-            font_kw = {'family': gtf, 'size': gts, 'color': gtc}
+            font_kw = {"family": gtf, "size": gts, "color": gtc}
             gl_kw = {
-                'linestyle': '-', 'color': gcol, 'alpha': 0.5,
-                'xlocs': self._get_lonts(gspacing[0]),
-                'ylocs': self._get_latts(gspacing[1]),
-                'zorder': gzorder,
+                "linestyle": "-",
+                "color": gcol,
+                "alpha": 0.5,
+                "xlocs": self._get_lonts(gspacing[0]),
+                "ylocs": self._get_latts(gspacing[1]),
+                "zorder": gzorder,
             }
-            if mres in ('h', '10m'):
-                mres = '10m'
-            elif mres in ('l', '50m'):
-                mres = '50m'
+            if mres in ("h", "10m"):
+                mres = "10m"
+            elif mres in ("l", "50m"):
+                mres = "50m"
             else:
-                mres = '110m'
+                mres = "110m"
 
-            if 'ax' not in kw:
+            if "ax" not in kw:
                 ax = fig.add_subplot(111, projection=proj, title=title)
                 # ax = plt.axes(projection=proj, title=title)
 
@@ -894,34 +900,46 @@ class XYZ(object):
 
             if drawcountries:
                 countries = cartopy.feature.NaturalEarthFeature(
-                    category='cultural', name='admin_0_countries',
-                    scale=mres, linewidth=0.5,
-                    facecolor='none', edgecolor='k', alpha=0.6,)
+                    category="cultural",
+                    name="admin_0_countries",
+                    scale=mres,
+                    linewidth=0.5,
+                    facecolor="none",
+                    edgecolor="k",
+                    alpha=0.6,
+                )
                 ax.add_feature(countries, zorder=lm_zorder + 3)
                 # ax.add_feature(
                 #     cartopy.feature.BORDERS, linewidth=0.4, alpha=0.5)
 
             if drawstates:
                 states_provinces = cartopy.feature.NaturalEarthFeature(
-                    category='cultural', name='admin_1_states_provinces_lines',
-                    scale='10m', linewidth=0.4,
-                    facecolor='none', edgecolor='k', alpha=0.5)
+                    category="cultural",
+                    name="admin_1_states_provinces_lines",
+                    scale="10m",
+                    linewidth=0.4,
+                    facecolor="none",
+                    edgecolor="k",
+                    alpha=0.5,
+                )
                 ax.add_feature(states_provinces)
 
             if drawstates_ind:
                 # add Indian states
                 import cartopy.io.shapereader as shpreader
+
                 adm_1 = os.path.expandvars(
-                    '$HOME/.local/share/cartopy/shapefiles/gadm/cultural/'
-                    'gadm36_IND_1.shp'
+                    "$HOME/.local/share/cartopy/shapefiles/gadm/cultural/"
+                    "gadm36_IND_1.shp"
                 )
                 adm1_shapes = list(shpreader.Reader(adm_1).geometries())
                 ax.add_geometries(
-                    adm1_shapes, cartopy.crs.PlateCarree(),
-                    edgecolor='k',
+                    adm1_shapes,
+                    cartopy.crs.PlateCarree(),
+                    edgecolor="k",
                     linewidth=0.5,
-                    linestyle='dotted',
-                    facecolor='none',
+                    linestyle="dotted",
+                    facecolor="none",
                     # alpha=0.5,
                     zorder=3,
                 )
@@ -929,14 +947,18 @@ class XYZ(object):
             # add continent, coastline
             if fillcontinents:
                 ax.add_feature(cartopy.feature.LAND, zorder=lm_zorder)
-                ax.add_feature(cartopy.feature.LAKES, zorder=lm_zorder,
-                               edgecolor='k', linewidth=0.5)
+                ax.add_feature(
+                    cartopy.feature.LAKES,
+                    zorder=lm_zorder,
+                    edgecolor="k",
+                    linewidth=0.5,
+                )
             if filloceans:
                 ax.add_feature(cartopy.feature.OCEAN, zorder=om_zorder)
 
             ax.coastlines(lw=0.5, resolution=mres, zorder=lm_zorder + 3)
 
-            if version.parse(cartopy.__version__) > version.parse('0.17.0'):
+            if version.parse(cartopy.__version__) > version.parse("0.17.0"):
                 gl = ax.gridlines(draw_labels=True, **gl_kw)
                 gl.top_labels, gl.right_labels = False, False
                 gl.xformatter = LONGITUDE_FORMATTER
@@ -944,7 +966,7 @@ class XYZ(object):
                 gl.xlabel_style, gl.ylabel_style = font_kw, font_kw
 
             else:
-                if proj_name in ('PlateCarree', 'Mercator'):
+                if proj_name in ("PlateCarree", "Mercator"):
                     gl = ax.gridlines(draw_labels=True, **gl_kw)
                     gl.xlabels_top, gl.ylabels_right = False, False
                     gl.xformatter = LONGITUDE_FORMATTER
@@ -954,194 +976,242 @@ class XYZ(object):
                     ax.gridlines(**gl_kw)
 
         else:  # ------------------------------------------------- use Basemap
-
             fig.add_axes([0.05, 0.05, 0.9, 0.9], title=title)
-            proj = kw.get('projection', 'cyl')
+            proj = kw.get("projection", "cyl")
             grid_kw = {
-                'family': gtf,
-                'fontsize': gts,
-                'color': gcol,
-                'linewidth': 0.2,
-                'dashes': gline,
-                'zorder': gzorder,
+                "family": gtf,
+                "fontsize": gts,
+                "color": gcol,
+                "linewidth": 0.2,
+                "dashes": gline,
+                "zorder": gzorder,
             }
             valid_proj = (
-                'cyl', 'laea', 'lcc', 'merc', 'mill', 'moll', 'robin', 'sinu',
+                "cyl",
+                "laea",
+                "lcc",
+                "merc",
+                "mill",
+                "moll",
+                "robin",
+                "sinu",
             )
 
             if proj not in (valid_proj):
                 raise NotImplementedError(
-                    '\'{}\' not implemented yet.\n'
-                    'Available projections are: {}\n'.format(proj, valid_proj))
+                    f"'{proj}' not implemented yet.\n"
+                    f"Available projections are: {valid_proj}\n"
+                )
             try:
                 # for pseudo-cylindrical projection set the central coordinate
                 # to 0, 0.
                 # Note: Geographic subset is not respected for these
                 # projections with Basemap (use Cartopy instead).
-                if proj in ('moll', 'robin', 'sinu'):
+                if proj in ("moll", "robin", "sinu"):
                     clat, clon = 0, 0
 
                 ax = Basemap(
-                    projection=proj, lat_0=clat, lon_0=clon, resolution=mres,
-                    llcrnrlon=limit[0][0], llcrnrlat=limit[1][0],
-                    urcrnrlon=limit[0][1], urcrnrlat=limit[1][1])
+                    projection=proj,
+                    lat_0=clat,
+                    lon_0=clon,
+                    resolution=mres,
+                    llcrnrlon=limit[0][0],
+                    llcrnrlat=limit[1][0],
+                    urcrnrlon=limit[0][1],
+                    urcrnrlat=limit[1][1],
+                )
             except ValueError as err:
-                raise ValueError('{}\nTip: Use mapdata(clip=True)'.format(err))
+                raise ValueError(f"{err}\nTip: Use mapdata(clip=True)")
 
-            ax.drawmapboundary(fill_color='1')
-            ax.drawmeridians(
-                self._get_lonts(gspacing[0]), labels=self.xlab, **grid_kw)
-            ax.drawparallels(
-                self._get_latts(gspacing[1]), labels=self.ylab, **grid_kw)
+            ax.drawmapboundary(fill_color="1")
+            ax.drawmeridians(self._get_lonts(gspacing[0]), labels=self.xlab, **grid_kw)
+            ax.drawparallels(self._get_latts(gspacing[1]), labels=self.ylab, **grid_kw)
             if fillcontinents:
                 ax.fillcontinents(
-                    color=land_color, lake_color=lake_color, zorder=lm_zorder)
+                    color=land_color, lake_color=lake_color, zorder=lm_zorder
+                )
             if filloceans:
                 ax.drawlsmask(
-                    land_color='none', ocean_color=ocean_color, lakes=True,
-                    zorder=om_zorder)
+                    land_color="none",
+                    ocean_color=ocean_color,
+                    lakes=True,
+                    zorder=om_zorder,
+                )
             if drawcountries:
-                ax.drawcountries(
-                    linewidth=0.4, color='#333333', zorder=lm_zorder + 3)
+                ax.drawcountries(linewidth=0.4, color="#333333", zorder=lm_zorder + 3)
             ax.drawcoastlines(linewidth=0.5, zorder=lm_zorder + 3)
 
         # - adjust subplot position based on color bar location
-        if cbloc in ('top', 'bottom'):
-            orient = 'horizontal'
-            bot = [0.05, 0.15][cbloc == 'bottom']
-            top = [0.85, 0.9][cbloc == 'bottom']
+        if cbloc in ("top", "bottom"):
+            orient = "horizontal"
+            bot = [0.05, 0.15][cbloc == "bottom"]
+            top = [0.85, 0.9][cbloc == "bottom"]
             cb_tick_kw = {
-                'bottom': True,
-                'direction': 'in',
-                'labelsize': 9,
-                'top': True,
+                "bottom": True,
+                "direction": "in",
+                "labelsize": 9,
+                "top": True,
             }
-            cb_title_kw = {'fontsize': 10, 'ha': cbtha, 'position': cbtpos}
+            cb_title_kw = {"fontsize": 10, "ha": cbtha, "position": cbtpos}
             fig.subplots_adjust(
-                bottom=bot, top=top, left=0.075, right=0.95,
-                hspace=0, wspace=0)
-        elif cbloc in ('left', 'right'):
-            orient = 'vertical'
-            left = [0.15, 0.075][cbloc == 'right']
-            right = [0.95, 0.85][cbloc == 'right']
-            cbpad = kw.get('cb_pad', '5%')
+                bottom=bot, top=top, left=0.075, right=0.95, hspace=0, wspace=0
+            )
+        elif cbloc in ("left", "right"):
+            orient = "vertical"
+            left = [0.15, 0.075][cbloc == "right"]
+            right = [0.95, 0.85][cbloc == "right"]
+            cbpad = kw.get("cb_pad", "5%")
             cb_tick_kw = {
-                'direction': 'in',
-                'labelsize': 9,
-                'left': True,
-                'right': True,
+                "direction": "in",
+                "labelsize": 9,
+                "left": True,
+                "right": True,
             }
             cb_title_kw = {
-                'fontsize': 10,
-                'position': [-0.25, [0.98, 0.5][cbtha == 'center']],
-                'rotation': 'vertical',
-                'va': ['top', 'center'][cbtha == 'center'],
+                "fontsize": 10,
+                "position": [-0.25, [0.98, 0.5][cbtha == "center"]],
+                "rotation": "vertical",
+                "va": ["top", "center"][cbtha == "center"],
             }
             fig.subplots_adjust(
-                bottom=0.15, top=0.85, left=left, right=right,
-                hspace=0, wspace=0)
+                bottom=0.15, top=0.85, left=left, right=right, hspace=0, wspace=0
+            )
 
         # - add data on map
         # -- hexbin
-        if plotype in 'hexbin':
+        if plotype in "hexbin":
             if use_cartopy:
                 xxt, yyt = transform_cartopy_coord(
-                    xxc.ravel(), yyc.ravel(), data_proj, proj)
+                    xxc.ravel(), yyc.ravel(), data_proj, proj
+                )
             else:
-                xxt, yyt = transform_basemap_coord(
-                    xxc.ravel(), yyc.ravel(), ax)
+                xxt, yyt = transform_basemap_coord(xxc.ravel(), yyc.ravel(), ax)
 
-            im1 = ax.hexbin(xxt, yyt, C=self.G.data.ravel(),
-                            gridsize=self.G.data.shape[::-1],
-                            vmin=vmin, vmax=vmax, cmap=cmap, zorder=zorder + 1)
+            im1 = ax.hexbin(
+                xxt,
+                yyt,
+                C=self.G.data.ravel(),
+                gridsize=self.G.data.shape[::-1],
+                vmin=vmin,
+                vmax=vmax,
+                cmap=cmap,
+                zorder=zorder + 1,
+            )
 
-        elif plotype in ('contour', 'tricontour'):
+        elif plotype in ("contour", "tricontour"):
             # - contour properties
-            c_levels = kw.get('c_levels', 15)
-            c_smooth = kw.get('c_smooth', False)
-            c_sm_sigma = kw.get('c_sm_sigma', 0)
-            c_lines = kw.get('c_lines', False)
-            c_color = kw.get('c_color', '0.5')
-            c_lw = kw.get('c_lw', 0.5)
-            c_lfs = kw.get('c_lfs', 'x-small')
+            c_levels = kw.get("c_levels", 15)
+            c_smooth = kw.get("c_smooth", False)
+            c_sm_sigma = kw.get("c_sm_sigma", 0)
+            c_lines = kw.get("c_lines", False)
+            c_color = kw.get("c_color", "0.5")
+            c_lw = kw.get("c_lw", 0.5)
+            c_lfs = kw.get("c_lfs", "x-small")
             norm = mpl.colors.Normalize()  # normalise cmap colours
 
             # -- tricontour(f): experimental
-            if plotype == 'tricontour':
+            if plotype == "tricontour":
                 if use_cartopy:
-                    xt, yt = transform_cartopy_coord(
-                        self.x, self.y, data_proj, proj)
+                    xt, yt = transform_cartopy_coord(self.x, self.y, data_proj, proj)
                 else:
-                    xt, yt = transform_basemap_coord(
-                        self.x.ravel(), self.y.ravel(), ax)
+                    xt, yt = transform_basemap_coord(self.x.ravel(), self.y.ravel(), ax)
 
-                im1 = plt.tricontourf(xt, yt, self.z, c_levels,
-                                      norm=norm, cmap=cmap, zorder=zorder + 1)
+                im1 = plt.tricontourf(
+                    xt, yt, self.z, c_levels, norm=norm, cmap=cmap, zorder=zorder + 1
+                )
 
                 if c_lines:
                     im2 = plt.tricontour(
-                        xt, yt, self.z, c_levels, colors=c_color,
-                        linewidths=c_lw, zorder=zorder + 2)
+                        xt,
+                        yt,
+                        self.z,
+                        c_levels,
+                        colors=c_color,
+                        linewidths=c_lw,
+                        zorder=zorder + 2,
+                    )
                 xxt, yyt = xt, yt
 
             # -- contour(f)
             else:
                 if use_cartopy:
-                    xxt, yyt = transform_cartopy_coord(
-                        xxc, yyc, data_proj, proj)
+                    xxt, yyt = transform_cartopy_coord(xxc, yyc, data_proj, proj)
                 else:
-                    xxt, yyt = transform_basemap_coord(
-                        xxc.ravel(), yyc.ravel(), ax)
+                    xxt, yyt = transform_basemap_coord(xxc.ravel(), yyc.ravel(), ax)
                     xxt = np.reshape(xxt, (len(self.yc), len(self.xc)))
                     yyt = np.reshape(yyt, (len(self.yc), len(self.xc)))
 
                 if c_smooth:
                     im1 = ax.contourf(
-                        xxt, yyt,
+                        xxt,
+                        yyt,
                         gaussian_filter(self.G, sigma=c_sm_sigma, order=0),
-                        c_levels, norm=norm, cmap=cmap, zorder=zorder + 1)
+                        c_levels,
+                        norm=norm,
+                        cmap=cmap,
+                        zorder=zorder + 1,
+                    )
                 else:
-                    im1 = ax.contourf(xxt, yyt, self.G, c_levels,
-                                      norm=norm, cmap=cmap, zorder=zorder + 1)
+                    im1 = ax.contourf(
+                        xxt,
+                        yyt,
+                        self.G,
+                        c_levels,
+                        norm=norm,
+                        cmap=cmap,
+                        zorder=zorder + 1,
+                    )
 
                 # overlay contour lines and draw labels
                 if c_lines:
                     im2 = plt.contour(
-                        im1, levels=im1.levels[::2], colors=c_color,
-                        linewidths=c_lw, zorder=zorder + 2)
-                    _family = mpl.rcParams['font.family']
-                    mpl.rcParams['font.family'] = 'monospace'
-                    plt.clabel(im2, inline=True, fontsize=c_lfs, fmt='%g')
-                    mpl.rcParams['font.family'] = _family
+                        im1,
+                        levels=im1.levels[::2],
+                        colors=c_color,
+                        linewidths=c_lw,
+                        zorder=zorder + 2,
+                    )
+                    _family = mpl.rcParams["font.family"]
+                    mpl.rcParams["font.family"] = "monospace"
+                    plt.clabel(im2, inline=True, fontsize=c_lfs, fmt="%g")
+                    mpl.rcParams["font.family"] = _family
 
         # -- scatter
-        elif plotype in 'scatter':
+        elif plotype in "scatter":
             if stat:
-                log.warning('stat=%s is not computed for for plt_type=%s',
-                            stat, plotype)
+                log.warning(
+                    "stat=%s is not computed for for plt_type=%s", stat, plotype
+                )
 
-            cbtitle = kw.get('cb_title', ' ')
-            s_ms = kw.get('s_ms', 20)
-            s_marker = kw.get('s_marker', 's')
-            s_lw = kw.get('s_lw', 1)
-            s_color = kw.get('s_color', self.z)
+            cbtitle = kw.get("cb_title", " ")
+            s_ms = kw.get("s_ms", 20)
+            s_marker = kw.get("s_marker", "s")
+            s_lw = kw.get("s_lw", 1)
+            s_color = kw.get("s_color", self.z)
             # - switch off colour bar for single colour markers
             if len(s_color) < 2:
                 cbaron = False
 
             if use_cartopy:
-                xt, yt = transform_cartopy_coord(
-                    self.x, self.y, data_proj, proj)
+                xt, yt = transform_cartopy_coord(self.x, self.y, data_proj, proj)
             else:
                 xt, yt = transform_basemap_coord(self.x, self.y, ax)
             im1 = ax.scatter(
-                xt, yt, c=s_color, marker=s_marker, s=s_ms, lw=s_lw,
-                vmin=vmin, vmax=vmax, cmap=cmap, zorder=zorder + 1
+                xt,
+                yt,
+                c=s_color,
+                marker=s_marker,
+                s=s_ms,
+                lw=s_lw,
+                vmin=vmin,
+                vmax=vmax,
+                cmap=cmap,
+                zorder=zorder + 1,
             )
             xxt, yyt = xt, yt
 
         # -- pcolormesh
-        elif plotype in 'pcolormesh':
+        elif plotype in "pcolormesh":
             if midpoints:
                 xc, yc = self.shift_midpoints()
                 xxc, yyc = np.meshgrid(xc, yc)
@@ -1154,16 +1224,22 @@ class XYZ(object):
                 xxt, yyt = transform_cartopy_coord(xxc, yyc, data_proj, proj)
                 xct, yct = transform_cartopy_coord(xxx, yyy, data_proj, proj)
             else:
-                xxt, yyt = transform_basemap_coord(
-                    xxc.ravel(), yyc.ravel(), ax)
+                xxt, yyt = transform_basemap_coord(xxc.ravel(), yyc.ravel(), ax)
                 xxt = np.reshape(xxt, (len(yc), len(xc)))
                 yyt = np.reshape(yyt, (len(yc), len(xc)))
-                xct, yct = transform_basemap_coord(
-                    xxx.ravel(), yyy.ravel(), ax)
+                xct, yct = transform_basemap_coord(xxx.ravel(), yyy.ravel(), ax)
 
             im1 = ax.pcolormesh(
-                xxt, yyt, self.G, vmin=vmin, vmax=vmax, rasterized=True,
-                shading='flat', cmap=cmap, zorder=zorder + 1)
+                xxt,
+                yyt,
+                self.G,
+                vmin=vmin,
+                vmax=vmax,
+                rasterized=True,
+                shading="flat",
+                cmap=cmap,
+                zorder=zorder + 1,
+            )
 
         # -- invalid plt_type
         else:
@@ -1172,81 +1248,97 @@ class XYZ(object):
         # - overlay data points
         if show_datapoints:
             if use_cartopy:
-                xt, yt = transform_cartopy_coord(
-                    self.x, self.y, data_proj, proj)
+                xt, yt = transform_cartopy_coord(self.x, self.y, data_proj, proj)
             else:
                 xt, yt = transform_basemap_coord(self.x, self.y, ax)
-            ax.scatter(xt, yt, marker='+', s=datapoint_size, linewidth=0.5,
-                       c=datapoint_color, zorder=6, alpha=0.5)
+            ax.scatter(
+                xt,
+                yt,
+                marker="+",
+                s=datapoint_size,
+                linewidth=0.5,
+                c=datapoint_color,
+                zorder=6,
+                alpha=0.5,
+            )
 
         # - overlay grid centres
         if show_gridpoints:
-            sckw = dict(marker='+', linewidth=0.5, c='k', zorder=6, alpha=0.5)
-            if plotype == 'pcolormesh':
+            sckw = dict(marker="+", linewidth=0.5, c="k", zorder=6, alpha=0.5)
+            if plotype == "pcolormesh":
                 ax.scatter(xct, yct, **sckw)
             else:
                 ax.scatter(xxt, yyt, **sckw)
 
         if describe_data:
-            s = describe(self.z, nan_policy='omit')
-            if plotype == 'scatter':
+            s = describe(self.z, nan_policy="omit")
+            if plotype == "scatter":
                 stat_str = (
-                    'min:{:.4g}|max:{:.4g}|avg:{:.4g}\n'
-                    'var:{:.4g}|skw:{:.4g}|nob:{:g}').format(
-                        s.minmax[0], s.minmax[1], s.mean,
-                        s.variance, s.skewness, s.nobs)
+                    f"min:{s.minmax[0]:.4g}|max:{s.minmax[1]:.4g}|avg:{s.mean:.4g}\n"
+                    f"var:{s.variance:.4g}|skw:{s.skewness:.4g}|nob:{s.nobs:g}"
+                )
             else:
-                sg = describe(self.G.flatten(), nan_policy='omit')
+                sg = describe(self.G.flatten(), nan_policy="omit")
                 nobs = self.G.count()
 
                 stat_str = (
-                    ' grid [original]\n'
-                    'min {:.4g} [{:.4g}]\nmax {:.4g} [{:.4g}]\n'
-                    'avg {:.4g} [{:.4g}]\n'
-                    'var {:.4g} [{:.4g}]\nskw {:.4g} [{:.4g}]\n'
-                    '  N {:g} [{:g}]').format(
-                        sg.minmax[0], s.minmax[0], sg.minmax[1], s.minmax[1],
-                        sg.mean, s.mean, sg.variance, s.variance,
-                        sg.skewness, s.skewness, nobs, s.nobs)
+                    " grid [original]\n"
+                    f"min {sg.minmax[0]:.4g} [{s.minmax[0]:.4g}]\nmax {sg.minmax[1]:.4g} [{s.minmax[1]:.4g}]\n"
+                    f"avg {sg.mean:.4g} [{s.mean:.4g}]\n"
+                    f"var {sg.variance:.4g} [{s.variance:.4g}]\nskw {sg.skewness:.4g} [{s.skewness:.4g}]\n"
+                    f"  N {nobs:g} [{s.nobs:g}]"
+                )
 
             style = dict(
-                bbox=dict(
-                    boxstyle='square,pad=0', ec='none', fc=(1, 1, 1, 0.9)
-                ),
-                color='b',
-                family='monospace',
-                fontsize='small',
-                verticalalignment='top',
+                bbox=dict(boxstyle="square,pad=0", ec="none", fc=(1, 1, 1, 0.9)),
+                color="b",
+                family="monospace",
+                fontsize="small",
+                verticalalignment="top",
             )
 
             if use_cartopy:
-                ax.text(0.01, 0.99, stat_str, transform=ax.transAxes,
-                        zorder=11, **style)
+                ax.text(
+                    0.01, 0.99, stat_str, transform=ax.transAxes, zorder=11, **style
+                )
             else:
-                plt.annotate(stat_str, xy=(0.01, 0.991),
-                             xycoords='axes fraction', zorder=11, **style)
+                plt.annotate(
+                    stat_str,
+                    xy=(0.01, 0.991),
+                    xycoords="axes fraction",
+                    zorder=11,
+                    **style,
+                )
 
         if cbaron:
             if Basemap is None or use_cartopy is True:
                 # - Cartopy
-                cb_ax = fig.add_axes([0, 0, .1, .1])  # (x0, y0, wide, high)
-                def_cb_pad = ['7%', '5%'][cbloc in ('left', 'right')]
-                cbpad = kw.get('cb_pad', def_cb_pad)
+                cb_ax = fig.add_axes([0, 0, 0.1, 0.1])  # (x0, y0, wide, high)
+                def_cb_pad = ["7%", "5%"][cbloc in ("left", "right")]
+                cbpad = kw.get("cb_pad", def_cb_pad)
                 fig.canvas.mpl_connect(
-                    'resize_event', resize_cbar_function(
-                        ax, cb_ax, location=cbloc, pad=cbpad, size=cbsz))
+                    "resize_event",
+                    resize_cbar_function(
+                        ax, cb_ax, location=cbloc, pad=cbpad, size=cbsz
+                    ),
+                )
 
                 cb = plt.colorbar(
-                    im1, orientation=orient, cax=cb_ax, format='%g',
-                    extend=cbextend)
+                    im1, orientation=orient, cax=cb_ax, format="%g", extend=cbextend
+                )
             else:
                 # - Basemap
                 cb = ax.colorbar(
-                    im1, location=cbloc, size=cbsz, pad=cbpad, format='%g',
-                    extend=cbextend)
+                    im1,
+                    location=cbloc,
+                    size=cbsz,
+                    pad=cbpad,
+                    format="%g",
+                    extend=cbextend,
+                )
 
             cb.ax.tick_params(**cb_tick_kw)
-            cb.ax.set_title('{}'.format(cbtitle), **cb_title_kw)
+            cb.ax.set_title(f"{cbtitle}", **cb_title_kw)
             # from matplotlib import ticker
             # tick_locator = ticker.MaxNLocator(nbins=5)
             # cb.locator = tick_locator
@@ -1288,11 +1380,11 @@ def autoswitch_backend(verbose=False):
     non-DISPLAY system.
 
     """
-    if platform.startswith('linux'):
-        if 'spice' in socket.gethostname() or os.getenv('DISPLAY') is None:
-            plt.switch_backend('Agg')
+    if platform.startswith("linux"):
+        if "spice" in socket.gethostname() or os.getenv("DISPLAY") is None:
+            plt.switch_backend("Agg")
     if verbose:
-        log.info('Using backend: ' + mpl.get_backend())
+        log.info("Using backend: " + mpl.get_backend())
 
 
 def csv2nc(csvfile, ncfile=None):
@@ -1303,11 +1395,11 @@ def csv2nc(csvfile, ncfile=None):
     df = pd.read_csv(csvfile)
     # print(df.dtypes)
     if ncfile is None:
-        ncfile = csvfile + '.nc'
+        ncfile = csvfile + ".nc"
 
-    data = df.to_dict('series')
-    with Dataset(ncfile, 'w') as f:
-        params = f.createGroup('data')
+    data = df.to_dict("series")
+    with Dataset(ncfile, "w") as f:
+        params = f.createGroup("data")
         for k, v in list(data.items()):
             print(k)
             setattr(params, k, v)
@@ -1334,23 +1426,24 @@ def dialog_pickfiles(initial_dir=None, extension=None):
 
     # parse initial_dir
     initial_dir = [initial_dir, os.getcwd()][initial_dir is None]
-    extension = [extension, '*.*'][extension is None]
+    extension = [extension, "*.*"][extension is None]
     # convert extension to list if required
     if isinstance(extension, list) is False:
         extension = extension.split()
 
-    file_type = list(zip(['file type'] * len(extension), extension))
+    file_type = list(zip(["file type"] * len(extension), extension, strict=False))
     files = askopenfilenames(
-        initialdir=initial_dir, filetypes=file_type, title='Pick file[s]')
+        initialdir=initial_dir, filetypes=file_type, title="Pick file[s]"
+    )
 
     if files:
         out = [f for f in files] if len(files) > 1 else files[0]
         return out
     else:
-        log.warning('No files picked.')
+        log.warning("No files picked.")
 
 
-def dict2csv(dictionary, filename, orient='columns', index=False):
+def dict2csv(dictionary, filename, orient="columns", index=False):
     """Write csv file from a dictionary.
 
     Parameters
@@ -1369,10 +1462,9 @@ def dict2csv(dictionary, filename, orient='columns', index=False):
 
     """
     import pandas as pd
+
     # convert dictionary to pandas data-frame
-    pd.DataFrame.from_dict(
-        dictionary, orient=orient).to_csv(
-            filename, index=index)
+    pd.DataFrame.from_dict(dictionary, orient=orient).to_csv(filename, index=index)
 
 
 def dict2nc(dictionary, ncfile, zlib=True, attr=None):
@@ -1403,22 +1495,23 @@ def dict2nc(dictionary, ncfile, zlib=True, attr=None):
     None
 
     """
-    with Dataset(ncfile, 'w', format='NETCDF4') as f:
+    with Dataset(ncfile, "w", format="NETCDF4") as f:
         # create record number dimensions
-        f.createDimension('N', len(list(dictionary.values())[0]))
+        f.createDimension("N", len(list(dictionary.values())[0]))
 
         # create variables from keys and fill data
         for key, value in list(dictionary.items()):
-            var = f.createVariable(key, 'f4', ('N',), zlib=zlib)
+            var = f.createVariable(key, "f4", ("N",), zlib=zlib)
             var[:] = value
 
         # add global attributes to file
         f.history = "[{}] Created netCDF4 zlib={} dataset.".format(
-            datetime.today().strftime('%F %T'), zlib)
+            datetime.today().strftime("%F %T"), zlib
+        )
         if attr is not None:
             for key, value in list(attr.items()):
                 f.temp = value
-                f.renameAttribute('temp', key)
+                f.renameAttribute("temp", key)
 
 
 def doy(year=None, month=None, day=None):
@@ -1450,7 +1543,7 @@ def doy2ymd(year, dayofyear):
     return datetime(year, 1, 1) + timedelta(dayofyear - 1)
 
 
-def dt2et(date_time, start_date, date_format='%Y-%m-%d %H:%M:%S'):
+def dt2et(date_time, start_date, date_format="%Y-%m-%d %H:%M:%S"):
     """Get list of datetime objects for elapsed seconds from a given start
     date.
 
@@ -1480,12 +1573,16 @@ def dt2et(date_time, start_date, date_format='%Y-%m-%d %H:%M:%S'):
         Elapsed time from a reference time
     """
     dt = [date_time] if np.isscalar(date_time) else date_time
-    return [(datetime.strptime(d, date_format) -
-             datetime.strptime(start_date, date_format)).total_seconds()
-            for d in dt]
+    return [
+        (
+            datetime.strptime(d, date_format)
+            - datetime.strptime(start_date, date_format)
+        ).total_seconds()
+        for d in dt
+    ]
 
 
-def dt2yjd(in_date, in_fmt='%Y%m%d', sep=''):
+def dt2yjd(in_date, in_fmt="%Y%m%d", sep=""):
     """Convert Date to Year and Dayofyear.
 
     Parameters
@@ -1511,10 +1608,10 @@ def dt2yjd(in_date, in_fmt='%Y%m%d', sep=''):
     ['2017-060', '2016-263']
 
     """
-    return format_date(in_date, in_fmt, '%Y' + sep + '%j')
+    return format_date(in_date, in_fmt, "%Y" + sep + "%j")
 
 
-def et2dt(elapsed_seconds, start_date, date_format='%Y-%m-%d'):
+def et2dt(elapsed_seconds, start_date, date_format="%Y-%m-%d"):
     """Get list of datetime objects for elapsed seconds from a given start
     date.
 
@@ -1528,8 +1625,9 @@ def et2dt(elapsed_seconds, start_date, date_format='%Y-%m-%d'):
         format of start_date (default '%Y-%m-%d')
     """
     es = [elapsed_seconds] if np.isscalar(elapsed_seconds) else elapsed_seconds
-    return [datetime.strptime(start_date, date_format) +
-            timedelta(seconds=td) for td in es]
+    return [
+        datetime.strptime(start_date, date_format) + timedelta(seconds=td) for td in es
+    ]
 
 
 def ext2vis(ext):
@@ -1562,7 +1660,7 @@ def ext2vis(ext):
     return 3.912 / ext
 
 
-def format_date(in_date=None, in_format='%Y%m%d', out_format='%Y/%j'):
+def format_date(in_date=None, in_format="%Y%m%d", out_format="%Y/%j"):
     """Convert date string to desired format.
 
     Parameters
@@ -1584,8 +1682,7 @@ def format_date(in_date=None, in_format='%Y%m%d', out_format='%Y/%j'):
         in_date = datetime.utcnow().strftime(in_format)
     in_date = [in_date] if np.isscalar(in_date) else in_date
 
-    return [datetime.strptime(d, in_format).strftime(out_format) for
-            d in in_date]
+    return [datetime.strptime(d, in_format).strftime(out_format) for d in in_date]
 
 
 def frange(start=0, stop=None, step=1.0):
@@ -1703,14 +1800,18 @@ def getnn(data1, data2, r, k=5, p=2.0, eps=0.0, n_proc=1):
     tree = cKDTree(data1)
     try:
         distances, indices = tree.query(
-            data2, k=k, eps=eps, p=p, distance_upper_bound=r, n_jobs=n_proc)
+            data2, k=k, eps=eps, p=p, distance_upper_bound=r, n_jobs=n_proc
+        )
     except TypeError as err:
         # for older version of scipy n_jobs is not implemented
-        msg = ("which was introduced in scipy-0.16.0; hence getnn() "
-               "will ignore this option.")
-        log.warn('%s - %s', err, msg)
+        msg = (
+            "which was introduced in scipy-0.16.0; hence getnn() "
+            "will ignore this option."
+        )
+        log.warn("%s - %s", err, msg)
         distances, indices = tree.query(
-            data2, k=k, eps=eps, p=p, distance_upper_bound=r)
+            data2, k=k, eps=eps, p=p, distance_upper_bound=r
+        )
 
     return indices, distances
 
@@ -1728,9 +1829,11 @@ def get_public_methods(class_name):
     tuple
         available public method names
     """
-    return [method for method in dir(class_name)
-            if not method.startswith('__') and
-            callable(getattr(class_name, method))]
+    return [
+        method
+        for method in dir(class_name)
+        if not method.startswith("__") and callable(getattr(class_name, method))
+    ]
 
 
 def ll_parse(ll_string):
@@ -1746,7 +1849,7 @@ def ll_parse(ll_string):
     real
         Equivalent real
     """
-    mult = [-1, 1][ll_string[-1].upper() in ['N', 'E']]
+    mult = [-1, 1][ll_string[-1].upper() in ["N", "E"]]
     return mult * float(ll_string[:-1])
 
 
@@ -1776,22 +1879,19 @@ def load_nc(filename, variables=None, verb=False, gattr=False, order=False):
     """
     out = collections.OrderedDict() if order else {}
 
-    basestring = str  # python 2/3 compatible
-
-    with Dataset(filename, 'r') as nc:
-
+    with Dataset(filename, "r") as nc:
         # Dimensions
         if verb:
             dims = nc.dimensions
-            print('dimensions:')
+            print("dimensions:")
             for j in dims:
-                print('   {} = {}'.format(dims[j].name, dims[j].size))
-            print('loaded variables:')
+                print(f"   {dims[j].name} = {dims[j].size}")
+            print("loaded variables:")
 
         # Parse variable names
         if variables is None:
             variables = list(nc.variables.keys())
-        elif isinstance(variables, basestring):
+        elif isinstance(variables, str):
             variables = (variables,)
 
         # Iterate through requested variables and update out dictionary
@@ -1802,28 +1902,25 @@ def load_nc(filename, variables=None, verb=False, gattr=False, order=False):
                 # be verbose?
                 if verb:
                     # Variable name, dims, type, data type
-                    print('   {} {} {} {}'.format(
-                        item,
-                        nc.variables[item].dimensions,
-                        type(nc.variables[item][:]),
-                        nc.variables[item].dtype))
+                    print(
+                        f"   {item} {nc.variables[item].dimensions} {type(nc.variables[item][:])} {nc.variables[item].dtype}"
+                    )
 
                     # Variable Attributes
                     for key in sorted(nc.variables[item].ncattrs()):
-                        print('      {}: {}'.format(
-                            key, getattr(nc.variables[item], key)))
+                        print(f"      {key}: {getattr(nc.variables[item], key)}")
 
             except KeyError:
-                log.error('%s: No such variable in %s', item, filename)
+                log.error("%s: No such variable in %s", item, filename)
 
         # Global attributes
         if gattr:
-            print('\n// global attributes:')
+            print("\n// global attributes:")
             if len(nc.ncattrs()) == 0:
                 print(None)
             else:
                 for attr in sorted(nc.ncattrs()):
-                    print('      :{} = {}'.format(attr, getattr(nc, attr)))
+                    print(f"      :{attr} = {getattr(nc, attr)}")
     # Return data dict
     return out
 
@@ -1859,7 +1956,7 @@ def merge_dicts(dict_seq):
     out = collections.defaultdict(list)
     for i in range(len(dict_seq)):
         if dict_seq[i].__class__ is not dict:
-            raise TypeError('dict_seq {} is not a dict'.format(i + 1))
+            raise TypeError(f"dict_seq {i + 1} is not a dict")
         for k, v in dict_seq[i].items():
             out[k].append(v)
     return out
@@ -1886,8 +1983,9 @@ def mkdirp(path):
             raise err
 
 
-def modify_cmap(index_list=None, rgba_list=None, N=None, in_cmap=None,
-                name='Custom Cmap'):
+def modify_cmap(
+    index_list=None, rgba_list=None, N=None, in_cmap=None, name="Custom Cmap"
+):
     """Modify rgba values of an existing colormap.
 
     Parameters
@@ -1917,9 +2015,9 @@ def modify_cmap(index_list=None, rgba_list=None, N=None, in_cmap=None,
         >>> my_cmap2 = modify_cmap([0], [(0, 0, 0, 0.5)])
     """
     if in_cmap is None:
-        ccm = mpl.cm.get_cmap()  # get default colormap
+        ccm = mpl.colormaps[mpl.rcParams["image.cmap"]]  # get default colormap
     else:
-        ccm = mpl.cm.get_cmap(in_cmap)
+        ccm = mpl.colormaps[in_cmap] if isinstance(in_cmap, str) else in_cmap
 
     ccl = [ccm(i) for i in range(ccm.N)]  # build custom color list
     if index_list and rgba_list:
@@ -1957,7 +2055,7 @@ def nearest(array, value, location=False):
 
 def pct2num(string):
     """Convert percent string to number."""
-    return float(string.strip('%')) / 100
+    return float(string.strip("%")) / 100
 
 
 def purge(dsrc, ext):
@@ -1970,12 +2068,12 @@ def purge(dsrc, ext):
     ext : str
         matching file extension
     """
-    exts = '*' + str(ext).strip()
+    exts = "*" + str(ext).strip()
     for f in glob.glob(os.path.join(dsrc, exts)):
         os.remove(f)
 
 
-def read_nc3(ncfile, var=[], version=1):
+def read_nc3(ncfile, var=None, version=1):
     """Read variables from a NetCDF-3 (classic) file.
 
     Parameters
@@ -1995,14 +2093,17 @@ def read_nc3(ncfile, var=[], version=1):
 
     """
     from scipy.io import netcdf
-    with netcdf.netcdf_file(ncfile, 'r', mmap=False, version=version) as nc:
+
+    if var is None:
+        var = []
+    with netcdf.netcdf_file(ncfile, "r", mmap=False, version=version) as nc:
         if var == []:
             var = nc.variables.keys()
 
         return dict((v, nc.variables[v].data) for v in var)
 
 
-def resize_cbar_function(ax, cax, location='bottom', pad='10%', size='4%'):
+def resize_cbar_function(ax, cax, location="bottom", pad="10%", size="4%"):
     """Returns a function to automatically resize the colorbar for cartopy
     plots.
 
@@ -2035,27 +2136,40 @@ def resize_cbar_function(ax, cax, location='bottom', pad='10%', size='4%'):
     -------
     Solution by pelson at http://stackoverflow.com/a/30077745/512111
     """
+
     def resize_colorbar(event):
         # Tell matplotlib to re-draw everything, so that we can get
         # the correct location from get_position.
         plt.draw()
         pos = ax.get_position()
-        if location == 'bottom':
+        if location == "bottom":
             cax_pos = [
-                pos.xmin, pos.ymin - (pct2num(pad) + pct2num(size) / 1.5),
-                pos.width, pct2num(size) / 1.5]
-        if location == 'top':
+                pos.xmin,
+                pos.ymin - (pct2num(pad) + pct2num(size) / 1.5),
+                pos.width,
+                pct2num(size) / 1.5,
+            ]
+        if location == "top":
             cax_pos = [
-                pos.xmin, pos.ymax + (pct2num(pad)),
-                pos.width, pct2num(size) / 1.5]
-        elif location == 'left':
+                pos.xmin,
+                pos.ymax + (pct2num(pad)),
+                pos.width,
+                pct2num(size) / 1.5,
+            ]
+        elif location == "left":
             cax_pos = [
-                pos.xmin - pct2num(pad), pos.ymin,
-                pct2num(size) / 1.5, pos.height]
-        elif location == 'right':
+                pos.xmin - pct2num(pad),
+                pos.ymin,
+                pct2num(size) / 1.5,
+                pos.height,
+            ]
+        elif location == "right":
             cax_pos = [
-                pos.xmin + pos.width + pct2num(pad), pos.ymin,
-                pct2num(size) / 1.5, pos.height]
+                pos.xmin + pos.width + pct2num(pad),
+                pos.ymin,
+                pct2num(size) / 1.5,
+                pos.height,
+            ]
 
         cax.set_position(cax_pos)
 
@@ -2079,17 +2193,9 @@ def reverse_cmap(cmap, N=256):
     matplotlib.colors.LinearSegmentedColormap
 
     """
-    rev_cm_name = '_'.join([cmap.name, 'r'])
-    try:
-        rev_cm = mpl.colors.LinearSegmentedColormap(
-            rev_cm_name, mpl_cm.revcmap(cmap._segmentdata), N=N)
-    except AttributeError:
-        seg_cmap = mpl.colors.LinearSegmentedColormap.from_list(
-            'temp', cmap.colors)
-        rev_cm = mpl.colors.LinearSegmentedColormap(
-            rev_cm_name, mpl_cm.revcmap(seg_cmap._segmentdata), N=N)
-
-    return rev_cm
+    if isinstance(cmap, str):
+        cmap = mpl.colormaps[cmap]
+    return cmap.resampled(N).reversed()
 
 
 def save_notebook_figures(url):
@@ -2107,6 +2213,7 @@ def save_notebook_figures(url):
     """
 
     from urllib.request import urlopen
+
     import nbformat
     from nbconvert import RSTExporter
 
@@ -2118,10 +2225,10 @@ def save_notebook_figures(url):
     (body, resources) = rst_exporter.from_notebook_node(notebook)
 
     # write image hex-dump to indivisual file
-    for imgfile in sorted(resources['outputs'].keys()):
+    for imgfile in sorted(resources["outputs"].keys()):
         with open(imgfile, "wb") as f:
-            print("writing {}...".format(imgfile))
-            f.write(resources['outputs'][imgfile])
+            print(f"writing {imgfile}...")
+            f.write(resources["outputs"][imgfile])
 
 
 def strmatch(patterns, filename, mutually_inclusive=False):
@@ -2160,7 +2267,7 @@ def strmatch(patterns, filename, mutually_inclusive=False):
     row = 0
     set1 = set(patterns)
 
-    with open(os.path.expanduser(filename), 'r') as f:
+    with open(os.path.expanduser(filename)) as f:
         for line in f:
             row += 1
             set2 = set(word for word in line.split())
@@ -2197,7 +2304,7 @@ def symlinkf(fsrc, fdst):
             os.symlink(fsrc, fdst)
 
 
-def seqdate(start_date, end_date, in_fmt='%Y-%m-%d', out_fmt='%Y%m%d'):
+def seqdate(start_date, end_date, in_fmt="%Y-%m-%d", out_fmt="%Y%m%d"):
     """Generate sequence of dates between two dates.
 
     Parameters
@@ -2219,8 +2326,7 @@ def seqdate(start_date, end_date, in_fmt='%Y-%m-%d', out_fmt='%Y%m%d'):
     d1 = datetime.strptime(start_date, in_fmt)
     d2 = datetime.strptime(end_date, in_fmt)
     delta = d2 - d1
-    return [(d1 + timedelta(days=i)).strftime(out_fmt) for
-            i in range(delta.days + 1)]
+    return [(d1 + timedelta(days=i)).strftime(out_fmt) for i in range(delta.days + 1)]
 
 
 def tic():
@@ -2232,12 +2338,12 @@ def tic():
 
 
 def toc(fmt="Elapsed: %0.3f s"):
-    if '_tstart' in globals():
+    if "_tstart" in globals():
         try:
             print(fmt % (time.monotonic() - _tstart))
         except AttributeError:
             print(fmt % (time.time() - _tstart))
-        del globals()['_tstart']
+        del globals()["_tstart"]
     else:
         print("toc: start time not set")
 
@@ -2289,7 +2395,7 @@ def transform_basemap_coord(lon, lat, to_proj):
     array([10004318.19545184,  8615499.70605575,  7547177.81737116])
 
     """
-    tran = np.array([to_proj.projtran(x, y) for x, y in zip(lon, lat)])
+    tran = np.array([to_proj.projtran(x, y) for x, y in zip(lon, lat, strict=False)])
     return tran[..., 0], tran[..., 1]
 
 
@@ -2338,7 +2444,7 @@ def wl2freq(wl):
 
 
 def write_csv(filename, data=None, header=None, append=False):
-    mode = 'ab' if append is True else 'wb'
+    mode = "ab" if append is True else "wb"
     with open(filename, mode) as fp:
         writer = csv.writer(fp)
         # write header row
@@ -2346,15 +2452,15 @@ def write_csv(filename, data=None, header=None, append=False):
             try:
                 writer.writerow(header)
             except UserWarning:
-                log.warning('No header.')
+                log.warning("No header.")
         # write row row(s)
         try:
             writer.writerow(data)
         except UserWarning:
-            log.warning('No data.')
+            log.warning("No data.")
 
 
-def yjd2dt(yjd, fmt='%Y%j'):
+def yjd2dt(yjd, fmt="%Y%j"):
     """Converts date string in YYYYjjj to datetime object.
 
     Parameters
@@ -2378,19 +2484,19 @@ def testBit(int_type, offset):
     is one.
     """
     mask = 1 << offset
-    return(int_type & mask)
+    return int_type & mask
 
 
 def setBit(int_type, offset):
     """setBit() returns an integer with the bit at 'offset' set to 1."""
     mask = 1 << offset
-    return(int_type | mask)
+    return int_type | mask
 
 
 def clearBit(int_type, offset):
     """clearBit() returns an integer with the bit at 'offset' cleared."""
     mask = ~(1 << offset)
-    return(int_type & mask)
+    return int_type & mask
 
 
 def toggleBit(int_type, offset):
@@ -2398,7 +2504,7 @@ def toggleBit(int_type, offset):
     0 -> 1 and 1 -> 0.
     """
     mask = 1 << offset
-    return(int_type ^ mask)
+    return int_type ^ mask
 
 
 if __name__ == "__main__":

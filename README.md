@@ -16,3 +16,17 @@
 - stats (General purpose statistical tool)
 - utils (General purpose utilities)
 
+
+### Install & develop
+
+Requires Python >= 3.11 and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                 # create .venv with core + dev dependencies
+uv sync --all-extras    # also cartopy, basemap, iris, pyhdf
+uv run pytest           # tests
+prek install            # git hooks (uv tool install prek)
+uv run --group docs sphinx-build -b html docs docs/_build/html   # docs
+```
+
+See [docs/user-guide.md](docs/user-guide.md) for usage examples.

@@ -1,21 +1,24 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 """
 Interrogate MetDB to extract or plot stored observations.
 
 """
+
 import os
 import pwd
+from csv import writer
+
 import numpy as np
 from metdb import obs, subtypes
-from csv import writer
+
 from ypylib.utils import XYZ, ll_parse, log, mkdirp
+
 __version__ = "2019.05.1"
 __author__ = "Yaswant Pradhan"
 
 
-class Query(object):
+class Query:
     """MetDB query instance. Some default values are picked from static
     variables.
 
@@ -119,7 +122,7 @@ class Query(object):
         cb_title='dust optical thickness',
         # figsize=(10, 7), map_res='h', show=True,
         drawcountries=True)
-    >>> plt.text(56, 0, r'$\copyright$ Met Office|EUMETSAT  {}'.format(
+    >>> plt.text(56, 0, r'$\\copyright$ Met Office|EUMETSAT  {}'.format(
             datetime.utcnow().strftime('%F %T')),
             color='#555555', rotation='vertical', family='Ubuntu',
             va='bottom')
@@ -129,27 +132,31 @@ class Query(object):
 
     # class static variables
 
-    user = os.getenv('USER')
-    contact = '{}@metoffice.gov.uk'.format(pwd.getpwnam(user).pw_gecos)
-    elements = ['YEAR', 'MNTH', 'DAY', 'HOUR', 'MINT', 'LTTD', 'LNGD']
-    fmt = ['%d', '%d', '%d', '%d', '%d', '%0.5f', '%0.5f']
-    start = 'TODAY-1/0000Z'
-    stop = 'TODAY-1/0600Z'
+    user = os.getenv("USER")
+    contact = f"{pwd.getpwnam(user).pw_gecos}@metoffice.gov.uk"
+    elements = ["YEAR", "MNTH", "DAY", "HOUR", "MINT", "LTTD", "LNGD"]
+    fmt = ["%d", "%d", "%d", "%d", "%d", "%0.5f", "%0.5f"]
+    start = "TODAY-1/0000Z"
+    stop = "TODAY-1/0600Z"
 
-    def __init__(self, subtype, elements,
-                 area=None,
-                 centre=None,
-                 constrain=None,
-                 ddict=None,
-                 hostname=None,
-                 keep=False,
-                 merged=False,
-                 over=None,
-                 platform=None,
-                 radius=None,
-                 select=None,
-                 start=None,
-                 stop=None):
+    def __init__(
+        self,
+        subtype,
+        elements,
+        area=None,
+        centre=None,
+        constrain=None,
+        ddict=None,
+        hostname=None,
+        keep=False,
+        merged=False,
+        over=None,
+        platform=None,
+        radius=None,
+        select=None,
+        start=None,
+        stop=None,
+    ):
         """mdbx query instantiation parameters.
 
         Parameters
@@ -231,26 +238,26 @@ class Query(object):
         self.constrain = constrain
         self.start = [start, Query.start][start is None]
         self.stop = [stop, Query.stop][stop is None]
-        self.keywords = ['START TIME ' + self.start, 'END TIME ' + self.stop]
+        self.keywords = ["START TIME " + self.start, "END TIME " + self.stop]
         self.area = area
         if area:
             nswe = [ll_parse(i) for i in area]
             self.limit = [[nswe[2], nswe[3]], [nswe[1], nswe[0]]]
-            self.keywords += ['AREA ' + ' '.join(area)]
+            self.keywords += ["AREA " + " ".join(area)]
         if ddict:
-            self.keywords += ['DDICT ' + ddict]
+            self.keywords += ["DDICT " + ddict]
         if over:
-            self.keywords += ['OVER ' + over]
+            self.keywords += ["OVER " + over]
         if merged is True:
-            self.keywords += ['DATA MERGED']
+            self.keywords += ["DATA MERGED"]
         if platform:
-            self.keywords += ['PLATFORM ' + platform]
+            self.keywords += ["PLATFORM " + platform]
         if select:
-            self.keywords += ['SELECT ' + str(select)]
+            self.keywords += ["SELECT " + str(select)]
         if centre:
-            self.keywords += ['CENTRE ' + ' '.join(centre)]
+            self.keywords += ["CENTRE " + " ".join(centre)]
         if radius:
-            self.keywords += ['RADIUS ' + str(radius)]
+            self.keywords += ["RADIUS " + str(radius)]
 
         # update elements list
         if isinstance(elements, str):
@@ -286,7 +293,7 @@ class Query(object):
             elements = (elements,)
         if isinstance(dtypes, str):
             dtypes = (dtypes,)
-        for el, dt in list(zip(elements, dtypes)):
+        for el, dt in list(zip(elements, dtypes, strict=False)):
             subtypes.DTYPE_MAPS[self.subtype][el] = dt
 
     def extract(self, verbose=False, fix_unknown=False):
@@ -306,30 +313,49 @@ class Query(object):
 
         """
         try:
-            data = obs(Query.contact, self.subtype, self.keywords,
-                       self.elements, hostname=self.hostname)
+            data = obs(
+                Query.contact,
+                self.subtype,
+                self.keywords,
+                self.elements,
+                hostname=self.hostname,
+            )
 
         except ValueError as verr:
             if fix_unknown:
-                elements = self.elements[len(Query.elements):]
+                elements = self.elements[len(Query.elements) :]
                 log.warning("Setting dtypes for %s as 'float'", elements)
 
                 for e in elements:
-                    self.set_element_dtype(e, 'float')
-                data = obs(Query.contact, self.subtype, self.keywords,
-                           self.elements, hostname=self.hostname)
+                    self.set_element_dtype(e, "float")
+                data = obs(
+                    Query.contact,
+                    self.subtype,
+                    self.keywords,
+                    self.elements,
+                    hostname=self.hostname,
+                )
             else:
-                log.error('%s\n** Hint for unknown elements: use '
-                          'extract(fix_unknow=True) OR call '
-                          'set_element_dtype(element, dtype) prior '
-                          'to extract() to bypass this error **', verr)
-                raise(verr)
+                log.error(
+                    "%s\n** Hint for unknown elements: use "
+                    "extract(fix_unknow=True) OR call "
+                    "set_element_dtype(element, dtype) prior "
+                    "to extract() to bypass this error **",
+                    verr,
+                )
+                raise (verr)
 
-        except IOError as err:
+        except OSError as err:
             if verbose:
-                log.info('  %s:%s\n  %s - %s\n  %s', self.hostname, self.ddict,
-                         self.start, self.stop, sorted(self.elements))
-            raise(err)
+                log.info(
+                    "  %s:%s\n  %s - %s\n  %s",
+                    self.hostname,
+                    self.ddict,
+                    self.start,
+                    self.stop,
+                    sorted(self.elements),
+                )
+            raise (err)
 
         if self.constrain:
             # single field constrain
@@ -341,7 +367,7 @@ class Query(object):
             for key, val in self.constrain.items():
                 data = data[data[key] == val]
             if len(data) == 0:
-                log.error('Constrain results with no data.')
+                log.error("Constrain results with no data.")
                 print(self.constrain)
                 return
 
@@ -363,15 +389,15 @@ class Query(object):
         if self.mdb_extract or self.data is None:
             data = self.extract()
         else:
-            log.info('Skip MDB_EXTRACT.')
+            log.info("Skip MDB_EXTRACT.")
             data = self.data
 
         if data is not None:
             mkdirp(os.path.dirname(filename))
             data.dump(filename)
-            log.info('File saved: %s', filename)
+            log.info("File saved: %s", filename)
 
-    def to_txt(self, filename, delimiter=',', fmt=None):
+    def to_txt(self, filename, delimiter=",", fmt=None):
         """Save data to a text file.
 
         Limitation: Currently works with 1D arrays only.
@@ -396,23 +422,26 @@ class Query(object):
         """
         el_header = delimiter.join(self.elements)
         add_n = len(self.elements) - len(Query.elements)
-        add_fmt = ['%g'] * add_n if fmt is None else list(fmt)
+        add_fmt = ["%g"] * add_n if fmt is None else list(fmt)
         el_fmt = Query.fmt + add_fmt
 
         if self.mdb_extract or self.data is None:
             data = self.extract()
         else:
-            log.info('Skip MDB_EXTRACT.')
+            log.info("Skip MDB_EXTRACT.")
             data = self.data
 
         if data is not None:
             mkdirp(os.path.dirname(filename))
-            np.savetxt(filename, data,
-                       delimiter=delimiter,
-                       header=el_header,
-                       fmt=el_fmt,
-                       comments='')
-            log.info('File saved: %s', filename)
+            np.savetxt(
+                filename,
+                data,
+                delimiter=delimiter,
+                header=el_header,
+                fmt=el_fmt,
+                comments="",
+            )
+            log.info("File saved: %s", filename)
 
     def to_csv(self, filename):
         """Save data to comma separated value (csv) file.
@@ -431,6 +460,7 @@ class Query(object):
 
         TODO: Auto generate filename
         """
+
         def fields_view(arr, fields):
             """Create columns views of a structured array.
 
@@ -443,28 +473,35 @@ class Query(object):
             """
             # dtype2 = np.dtype(
             #     {name: arr.dtype.fields[name] for name in fields})
-            dtype2 = np.dtype(
-                dict((name, arr.dtype.fields[name]) for name in fields))
+            dtype2 = np.dtype(dict((name, arr.dtype.fields[name]) for name in fields))
             return np.ndarray(arr.shape, dtype2, arr, 0, arr.strides)
 
         if self.mdb_extract or self.data is None:
             data = self.extract()
         else:
-            log.info('Skip MDB_EXTRACT.')
+            log.info("Skip MDB_EXTRACT.")
             data = self.data
 
         if data is None:
             return
 
         # save data to csv
-        with open(filename, 'wb') as fh:
+        with open(filename, "wb") as fh:
             write = writer(fh)
             write.writerow(self.elements)
             write.writerows(fields_view(data, self.elements))
-        log.info('File saved: %s', filename)
+        log.info("File saved: %s", filename)
 
-    def plot(self, element, index=None, fix_unknown=False, show=False,
-             valid_min=None, valid_max=None, **kw):
+    def plot(
+        self,
+        element,
+        index=None,
+        fix_unknown=False,
+        show=False,
+        valid_min=None,
+        valid_max=None,
+        **kw,
+    ):
         """Plot requested data on a cylindrical map.
 
         Parameters
@@ -499,17 +536,17 @@ class Query(object):
         # extract data from metdb
         if self.mdb_extract is False and self.data is not None:
             data = self.data
-            log.info('Skip MDB_EXTRACT.')
+            log.info("Skip MDB_EXTRACT.")
         else:
             data = self.extract(fix_unknown=fix_unknown)
         if data is None:
             return
 
         # show data on map
-        host = ['[{}]'.format(self.hostname), ''][self.hostname is None]
+        host = [f"[{self.hostname}]", ""][self.hostname is None]
 
         if isinstance(element, str) is False:
-            log.warning('ELEMENT should be a string, but given\n%s', element)
+            log.warning("ELEMENT should be a string, but given\n%s", element)
             return
 
         if index is None or len(data[element].shape) == 1:
@@ -517,7 +554,7 @@ class Query(object):
             element_str = element
         else:
             plt_arr = data[element][:, index]
-            element_str = '{} [{}]'.format(element, str(index))
+            element_str = f"{element} [{str(index)}]"
 
         # vmin = kw.get('vmin', plt_arr.min())
         # vmax = kw.get('vmax', plt_arr.max())
@@ -525,32 +562,33 @@ class Query(object):
         vmax = [valid_max, plt_arr.max()][valid_max is None]
 
         if np.ma.is_masked(vmin) and np.ma.is_masked(vmax):
-            log.warning('No valid data points to plot.')
+            log.warning("No valid data points to plot.")
             return
 
         if len(plt_arr.shape) > 1:
-            log.warning('Cant decide which array to plot,')
-            log.info('Please give me an index value (e.g. index=1).')
+            log.warning("Cant decide which array to plot,")
+            log.info("Please give me an index value (e.g. index=1).")
             return
 
         w = (plt_arr >= vmin) & (plt_arr <= vmax)
         if sum(w) == 0:
-            log.warning('Number of constrained data points = 0. Abort plot.')
+            log.warning("Number of constrained data points = 0. Abort plot.")
             return
 
-        xyz = XYZ(data['LNGD'][w], data['LTTD'][w], plt_arr[w])
+        xyz = XYZ(data["LNGD"][w], data["LTTD"][w], plt_arr[w])
 
         # w = (data[element] >= vmin) & (data[element] <= vmax)
         # xyz = XYZ(data['LNGD'][w], data['LTTD'][w], data[element][w])
 
         # update plot title
-        title = kw.get('title', '{}:{} {}\n{}-{}'.format(
-            self.subtype, element_str, host, self.start, self.stop))
-        kw.update({'title': title})
+        title = kw.get(
+            "title", f"{self.subtype}:{element_str} {host}\n{self.start}-{self.stop}"
+        )
+        kw.update({"title": title})
 
         # print(self.extent)
         if self.area:
-            kw.update({'limit': self.limit})
+            kw.update({"limit": self.limit})
 
         # warnings.simplefilter("ignore", UserWarning)
         res = xyz.mapdata(**kw)
@@ -561,5 +599,5 @@ class Query(object):
             return res
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     pass

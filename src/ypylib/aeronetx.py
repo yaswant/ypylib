@@ -1,24 +1,17 @@
-# -*- coding: utf-8 -*-
-
 """
 AERONET data extractor
 
 """
-from __future__ import print_function
-import os
+
 import linecache
+import os
 import tempfile
-import requests
-try:
-    from StringIO import StringIO
-except ImportError:
-    from io import StringIO
 from datetime import datetime, timedelta
+from html.parser import HTMLParser
+from io import StringIO
+
 import pandas as pd
-try:
-    from HTMLParser import HTMLParser
-except ImportError:
-    from html.parser import HTMLParser
+import requests
 
 __version__ = "2017.01.1"
 __author__ = "Yaswant Pradhan"
@@ -46,7 +39,7 @@ class MLStripper(HTMLParser):
         self.fed.append(d)
 
     def get_data(self):
-        return ''.join(self.fed)
+        return "".join(self.fed)
 
 
 def strip_tags(html):
@@ -80,17 +73,17 @@ def parse_v3_site(site, url=None):
 
     """
     if url is None:
-        url = 'https://aeronet.gsfc.nasa.gov/aeronet_locations.txt'
+        url = "https://aeronet.gsfc.nasa.gov/aeronet_locations.txt"
     line = requests.get(url).content
-    df = pd.read_csv(StringIO(line.decode('utf-8')), skiprows=1)
+    df = pd.read_csv(StringIO(line.decode("utf-8")), skiprows=1)
 
     if site in list(df.Site_Name):
         return True, df
     else:
-        if site is None or site == 'None':
+        if site is None or site == "None":
             pass
         else:
-            print("'{}' not found in AERONET Database Site List".format(site))
+            print(f"'{site}' not found in AERONET Database Site List")
         return False, df
 
 
@@ -101,17 +94,17 @@ def show_v3_site():
     from mpl_toolkits.basemap import Basemap
 
     loc_df = parse_v3_site(None)
-    x = loc_df[1]['Longitude(decimal_degrees)']
-    y = loc_df[1]['Latitude(decimal_degrees)']
-    z = loc_df[1]['Elevation(meters)']
+    x = loc_df[1]["Longitude(decimal_degrees)"]
+    y = loc_df[1]["Latitude(decimal_degrees)"]
+    z = loc_df[1]["Elevation(meters)"]
     # _site = loc_df[1]['Site_Name']
 
     fig = plt.figure(figsize=(16, 8.2))
-    ax = fig.add_subplot(111, title='AERONET Location elevations (m)')
-    m = Basemap(resolution='l', projection='cyl', lat_0=0, lon_0=0)
-    m.fillcontinents(color='#f2f2f2', lake_color='#46bcec', zorder=0)
-    m.drawcoastlines(linewidth=0.5, color='#dcdcdc', zorder=1)
-    m.drawcountries(linewidth=0.6, color='#cbcbcb', zorder=2)
+    ax = fig.add_subplot(111, title="AERONET Location elevations (m)")
+    m = Basemap(resolution="l", projection="cyl", lat_0=0, lon_0=0)
+    m.fillcontinents(color="#f2f2f2", lake_color="#46bcec", zorder=0)
+    m.drawcoastlines(linewidth=0.5, color="#dcdcdc", zorder=1)
+    m.drawcountries(linewidth=0.6, color="#cbcbcb", zorder=2)
 
     # print z.min(), z.max()
     # norm = mpl.colors.Normalize(vmin=z.min(), vmax=z.max())
@@ -131,8 +124,9 @@ def show_v3_site():
     plt.show()
 
 
-def downlaod_v3_site(site, ymd=None, ymd2=None, prd='SDA15', avg='10',
-                     hr1=0, hr2=23, verb=False):
+def downlaod_v3_site(
+    site, ymd=None, ymd2=None, prd="SDA15", avg="10", hr1=0, hr2=23, verb=False
+):
     """Download version 3 AERONET data for a specific site.
 
     Note: Requires curl
@@ -166,33 +160,37 @@ def downlaod_v3_site(site, ymd=None, ymd2=None, prd='SDA15', avg='10',
     if parse_v3_site(site)[0] is False:
         return
 
-    host = 'https://aeronet.gsfc.nasa.gov/cgi-bin/print_web_data_v3'
+    host = "https://aeronet.gsfc.nasa.gov/cgi-bin/print_web_data_v3"
     if ymd is None:
         date1 = datetime.utcnow() - timedelta(days=1)
     else:
-        date1 = datetime.strptime(ymd, '%Y%m%d')
+        date1 = datetime.strptime(ymd, "%Y%m%d")
 
     y1 = date1.year
     m1 = date1.month
     d1 = date1.day
     if ymd2 is None:
         y2, m2, d2 = y1, m1, d1
-        q = "curl -s -X GET '{}?site={}&year={}&month={}&day={}" + \
-            "&hour={}&hour2={}&{}=1&AVG={}'"
+        q = (
+            "curl -s -X GET '{}?site={}&year={}&month={}&day={}"
+            + "&hour={}&hour2={}&{}=1&AVG={}'"
+        )
         cmd = q.format(host, site, y1, m1, d1, hr1, hr2, prd, avg)
     else:
-        date2 = datetime.strptime(ymd2, '%Y%m%d')
+        date2 = datetime.strptime(ymd2, "%Y%m%d")
         y2 = date2.year
         m2 = date2.month
         d2 = date2.day
-        q = "curl -s -X GET '{}?site={}&year={}&month={}&day={}&hour={}" + \
-            "&year2={}&month2={}&day2={}&hour2={}&{}=1&AVG={}'"
+        q = (
+            "curl -s -X GET '{}?site={}&year={}&month={}&day={}&hour={}"
+            + "&year2={}&month2={}&day2={}&hour2={}&{}=1&AVG={}'"
+        )
         cmd = q.format(host, site, y1, m1, d1, hr1, y2, m2, d2, hr2, prd, avg)
 
     if verb:
         print(cmd)
     tmp = next(tempfile._get_candidate_names())
-    os.system(cmd + ' > ' + tmp)
+    os.system(cmd + " > " + tmp)
 
     with open(tmp) as f:
         html = f.read()
@@ -200,8 +198,18 @@ def downlaod_v3_site(site, ymd=None, ymd2=None, prd='SDA15', avg='10',
         return strip_tags(html)
 
 
-def downlaod_v3_region(llyx, uryx, ymd=None, hr1=0, ymd2=None, hr2=23,
-                       prd='SDA15', avg='10', strip_html=True, verb=False):
+def downlaod_v3_region(
+    llyx,
+    uryx,
+    ymd=None,
+    hr1=0,
+    ymd2=None,
+    hr2=23,
+    prd="SDA15",
+    avg="10",
+    strip_html=True,
+    verb=False,
+):
     """Download AERONET data over a rectangular geographic domain.
 
     Args:
@@ -238,11 +246,11 @@ def downlaod_v3_region(llyx, uryx, ymd=None, hr1=0, ymd2=None, hr2=23,
         (use parse_v3_webdata() to convert this data to pandas dataframe).
 
     """
-    host = 'https://aeronet.gsfc.nasa.gov/cgi-bin/print_web_data_v3'
+    host = "https://aeronet.gsfc.nasa.gov/cgi-bin/print_web_data_v3"
     if ymd is None:
         date1 = datetime.utcnow() - timedelta(days=1)
     else:
-        date1 = datetime.strptime(ymd, '%Y%m%d')
+        date1 = datetime.strptime(ymd, "%Y%m%d")
 
     no_html = 1 if strip_html else 0
     y1 = date1.year
@@ -250,24 +258,55 @@ def downlaod_v3_region(llyx, uryx, ymd=None, hr1=0, ymd2=None, hr2=23,
     d1 = date1.day
     if ymd2 is None:
         y2, m2, d2 = y1, m1, d1
-        q = "curl -s -X GET '{}?lat1={}&lon1={}&lat2={}&lon2={}" +\
-            "&year={}&month={}&day={}&hour={}&hour2={}&{}=1&AVG={}" +\
-            "&if_no_html={}'"
-        cmd = q.format(host, llyx[0], llyx[1], uryx[0], uryx[1],
-                       y1, m1, d1, hr1, hr2, prd, avg, no_html)
+        q = (
+            "curl -s -X GET '{}?lat1={}&lon1={}&lat2={}&lon2={}"
+            + "&year={}&month={}&day={}&hour={}&hour2={}&{}=1&AVG={}"
+            + "&if_no_html={}'"
+        )
+        cmd = q.format(
+            host,
+            llyx[0],
+            llyx[1],
+            uryx[0],
+            uryx[1],
+            y1,
+            m1,
+            d1,
+            hr1,
+            hr2,
+            prd,
+            avg,
+            no_html,
+        )
     else:
-        date2 = datetime.strptime(ymd2, '%Y%m%d')
+        date2 = datetime.strptime(ymd2, "%Y%m%d")
         y2 = date2.year
         m2 = date2.month
         d2 = date2.day
-        q = "curl -s -X GET '{}?lat1={}&lon1={}&lat2={}&lon2={}" + \
-            "&year={}&month={}&day={}&hour={}" + \
-            "&year2={}&month2={}&day2={}&hour2={}&{}=1&AVG={}" +\
-            "&if_no_html={}'"
+        q = (
+            "curl -s -X GET '{}?lat1={}&lon1={}&lat2={}&lon2={}"
+            + "&year={}&month={}&day={}&hour={}"
+            + "&year2={}&month2={}&day2={}&hour2={}&{}=1&AVG={}"
+            + "&if_no_html={}'"
+        )
         cmd = q.format(
-            host, float(llyx[0]), float(llyx[1]),
-            float(uryx[0]), float(uryx[1]),
-            y1, m1, d1, hr1, y2, m2, d2, hr2, prd, avg, no_html)
+            host,
+            float(llyx[0]),
+            float(llyx[1]),
+            float(uryx[0]),
+            float(uryx[1]),
+            y1,
+            m1,
+            d1,
+            hr1,
+            y2,
+            m2,
+            d2,
+            hr2,
+            prd,
+            avg,
+            no_html,
+        )
 
     if verb:
         print(cmd)
@@ -307,21 +346,25 @@ def read_data(filename, version=2):
     # Identify AERONET product name
     file_info = linecache.getlines(filename)[0:7]
     for line in file_info:
-        if 'Version' in line:
+        if "Version" in line:
             prodname = str.strip(line)
             print(prodname)
 
     if version == 2:
         skipr = 4
-        na = 'N/A'
-        renameCol = 'Last_Processing_Date(dd/mm/yyyy)'
-        df = pd.read_csv(filename, skiprows=skipr, na_values=[na],
-                         parse_dates={'date_time': [0, 1]},
-                         date_parser=date_parse)
+        na = "N/A"
+        renameCol = "Last_Processing_Date(dd/mm/yyyy)"
+        df = pd.read_csv(
+            filename,
+            skiprows=skipr,
+            na_values=[na],
+            parse_dates={"date_time": [0, 1]},
+            date_parser=date_parse,
+        )
     elif version == 3:  # read version 3 data
         skipr = 6
         na = -999.0
-        renameCol = 'Last_Date_Processed)'
+        renameCol = "Last_Date_Processed)"
         #
         # read actual header in the Aeronet file
         # add extra column to header so that V3 ragged dataset (ie without
@@ -331,25 +374,34 @@ def read_data(filename, version=2):
         #
         # update header with dummy wavelength columns
         #
-        hdr[-1] = 'w1'
-        hdr.extend(['w' + x for x in map(str, range(2, 11))])
+        hdr[-1] = "w1"
+        hdr.extend(["w" + x for x in map(str, range(2, 11))])
         #
         # read values into data frame
         #
-        df = pd.read_csv(filename, skiprows=skipr + 1, names=hdr,
-                         na_values=[na], parse_dates={'date_time': [0, 1]},
-                         date_parser=date_parse)
+        df = pd.read_csv(
+            filename,
+            skiprows=skipr + 1,
+            names=hdr,
+            na_values=[na],
+            parse_dates={"date_time": [0, 1]},
+            date_parser=date_parse,
+        )
     else:
         raise ValueError()
 
-    df = df.set_index('date_time')
+    df = df.set_index("date_time")
     # del df['Julian_Day']
     #
     # Drop any rows that are all NaN and any columns that are all NaN and
     # then sort by the index
     #
-    an = (df.dropna(axis=1, how='all').dropna(axis=0, how='all').
-          rename(columns={renameCol: 'Last_Processing_Date'}).sort_index())
+    an = (
+        df.dropna(axis=1, how="all")
+        .dropna(axis=0, how="all")
+        .rename(columns={renameCol: "Last_Processing_Date"})
+        .sort_index()
+    )
     return an
 
 
@@ -365,26 +417,38 @@ def parse_v3_web_data(web_data, skip_rows=6):
     """
     skipr = skip_rows
     if len(web_data) < 100:
-        print('** No records in the web_data')
+        print("** No records in the web_data")
         return
 
-    hdr = pd.read_csv(StringIO(web_data), skiprows=skipr,
-                      nrows=1).columns.tolist()
-    hdr[-1] = 'w1'
-    hdr.extend(['w' + x for x in map(str, range(2, 13))])
+    hdr = pd.read_csv(StringIO(web_data), skiprows=skipr, nrows=1).columns.tolist()
+    hdr[-1] = "w1"
+    hdr.extend(["w" + x for x in map(str, range(2, 13))])
 
     # read values into data frame
-    df = pd.read_csv(StringIO(web_data), skiprows=skipr + 1, names=hdr,
-                     na_values=[-999.0], parse_dates={'Date_Time': [1, 2]},
-                     date_parser=date_parse)
+    df = pd.read_csv(
+        StringIO(web_data),
+        skiprows=skipr + 1,
+        names=hdr,
+        na_values=[-999.0],
+        parse_dates={"Date_Time": [1, 2]},
+        date_parser=date_parse,
+    )
 
-    df = df.set_index('Date_Time')
-    return (df.dropna(axis=1, how='all').dropna(
-        axis=0, how='all').sort_index())
+    df = df.set_index("Date_Time")
+    return df.dropna(axis=1, how="all").dropna(axis=0, how="all").sort_index()
 
 
-def plot_v3_site_sda(site, ymd=None, ymd2=None, hr1=0, hr2=23,
-                     prd='SDA15', avg='10', hourly=False, verb=False):
+def plot_v3_site_sda(
+    site,
+    ymd=None,
+    ymd2=None,
+    hr1=0,
+    hr2=23,
+    prd="SDA15",
+    avg="10",
+    hourly=False,
+    verb=False,
+):
     """Plot AERONET version 3 SDA data.
 
     Args:
@@ -403,116 +467,125 @@ def plot_v3_site_sda(site, ymd=None, ymd2=None, hr1=0, hr2=23,
     """
     import math
     import warnings
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        import matplotlib.pyplot as plt
         import matplotlib.dates as dates
+        import matplotlib.pyplot as plt
 
     # Parse AERONET site first
     if not parse_v3_site(site)[0]:
         return
 
     skip_rows = 6
-    data = downlaod_v3_site(site, ymd=ymd, ymd2=ymd2, hr1=hr1, hr2=hr2,
-                            prd=prd, avg=avg, verb=verb)
+    data = downlaod_v3_site(
+        site, ymd=ymd, ymd2=ymd2, hr1=hr1, hr2=hr2, prd=prd, avg=avg, verb=verb
+    )
     if len(data) < 100:
-        print('** No data found for {} on {} **'.format(site, ymd))
+        print(f"** No data found for {site} on {ymd} **")
         return
 
-    hdr = pd.read_csv(StringIO(data), skiprows=skip_rows,
-                      nrows=1).columns.tolist()
-    hdr[-1] = 'w1'
-    hdr.extend(['w' + x for x in map(str, range(2, 11))])
+    hdr = pd.read_csv(StringIO(data), skiprows=skip_rows, nrows=1).columns.tolist()
+    hdr[-1] = "w1"
+    hdr.extend(["w" + x for x in map(str, range(2, 11))])
 
     # read values into data frame
-    df = pd.read_csv(StringIO(data), skiprows=skip_rows + 1, names=hdr,
-                     na_values=[-999.0], parse_dates={'date_time': [1, 2]},
-                     date_parser=date_parse)
-    df = df.set_index('date_time')
-    sda = (df.dropna(axis=1, how='all').dropna(
-        axis=0, how='all').sort_index())
+    df = pd.read_csv(
+        StringIO(data),
+        skiprows=skip_rows + 1,
+        names=hdr,
+        na_values=[-999.0],
+        parse_dates={"date_time": [1, 2]},
+        date_parser=date_parse,
+    )
+    df = df.set_index("date_time")
+    sda = df.dropna(axis=1, how="all").dropna(axis=0, how="all").sort_index()
 
     # print sda.columns
-    lat = sda['Site_Latitude(Degrees)'][0]
-    lon = sda['Site_Longitude(Degrees)'][0]
-    elvs = 'Alt: {:.0f}m'.format(sda['Site_Elevation(m)'][0])
-    instr = 'Id: ' + str(sda['AERONET_Instrument_Number'][0])
+    lat = sda["Site_Latitude(Degrees)"][0]
+    lon = sda["Site_Longitude(Degrees)"][0]
+    elvs = "Alt: {:.0f}m".format(sda["Site_Elevation(m)"][0])
+    instr = "Id: " + str(sda["AERONET_Instrument_Number"][0])
 
-    lats = r'{:.3f}$^\circ$N'.format(lat) if lat >= 0 else r'{:.3f}$^\circ$S'.\
-        format(math.fabs(lat))
-    lons = r'{:.3f}$^\circ$E'.format(lon) if lon >= 0 else r'{:.3f}$^\circ$W'.\
-        format(math.fabs(lon))
+    lats = rf"{lat:.3f}$^\circ$N" if lat >= 0 else rf"{math.fabs(lat):.3f}$^\circ$S"
+    lons = rf"{lon:.3f}$^\circ$E" if lon >= 0 else rf"{math.fabs(lon):.3f}$^\circ$W"
 
     # Start SDA plot
-    plot_columns = ['Total_AOD_500nm[tau_a]',
-                    'Fine_Mode_AOD_500nm[tau_f]',
-                    'Coarse_Mode_AOD_500nm[tau_c]']
+    plot_columns = [
+        "Total_AOD_500nm[tau_a]",
+        "Fine_Mode_AOD_500nm[tau_f]",
+        "Coarse_Mode_AOD_500nm[tau_c]",
+    ]
 
     if set(plot_columns).issubset(sda.columns):
         pdf = sda[plot_columns]
         del df, sda
     else:
-        print("** No SDA data for " + site + ' **')
+        print("** No SDA data for " + site + " **")
         return
 
     # Hourly average?
-    pd_version = pd.__version__.split('.')[1]
+    pd_version = pd.__version__.split(".")[1]
     if hourly is True:
         if pd_version >= 19:
-            dfh = pdf.resample("H", loffset='30Min').mean()
-            dfs = pdf.resample("H", loffset='30Min').std()
+            dfh = pdf.resample("H", loffset="30Min").mean()
+            dfs = pdf.resample("H", loffset="30Min").std()
         else:
-            dfh = pdf.resample("H", how='mean', loffset='30Min')
-            dfs = pdf.resample("H", how='std', loffset='30Min')
+            dfh = pdf.resample("H", how="mean", loffset="30Min")
+            dfs = pdf.resample("H", how="std", loffset="30Min")
         # print pdfs
         df = dfh
-        obs = r'(hourly avg $\pm1\sigma$)'
+        obs = r"(hourly avg $\pm1\sigma$)"
     else:
         df = pdf
-        obs = '(all points)'
+        obs = "(all points)"
 
-    if prd == 'SDA10':
-        lev = '1.0'
-    elif prd == 'SDA15':
-        lev = '1.5'
-    elif prd == 'SDA20':
-        lev = '2.0'
+    if prd == "SDA10":
+        lev = "1.0"
+    elif prd == "SDA15":
+        lev = "1.5"
+    elif prd == "SDA20":
+        lev = "2.0"
     else:
-        lev = ''
+        lev = ""
 
     # -------------------------------------------------- get series statistics
     st = df.describe()
     df.columns = [
-        r'Total: {:.3f}; {:.3f}; {:.3f}'.format(st.loc['mean'][0],
-                                                st.loc['50%'][0],
-                                                st.loc['std'][0]),
-        r'Fine: {:.3f}; {:.3f}; {:.3f}'.format(st.loc['mean'][1],
-                                               st.loc['50%'][1],
-                                               st.loc['std'][1]),
-        r'Coarse: {:.3f}; {:.3f}; {:.3f}'.format(st.loc['mean'][2],
-                                                 st.loc['50%'][2],
-                                                 st.loc['std'][2])]
+        r"Total: {:.3f}; {:.3f}; {:.3f}".format(
+            st.loc["mean"][0], st.loc["50%"][0], st.loc["std"][0]
+        ),
+        r"Fine: {:.3f}; {:.3f}; {:.3f}".format(
+            st.loc["mean"][1], st.loc["50%"][1], st.loc["std"][1]
+        ),
+        r"Coarse: {:.3f}; {:.3f}; {:.3f}".format(
+            st.loc["mean"][2], st.loc["50%"][2], st.loc["std"][2]
+        ),
+    ]
     if hourly is True:
         dfs.columns = df.columns
     # ------------------------------------------------------------- start plot
     fig, ax = plt.subplots(figsize=(10, 5))  # @UnusedVariable
     # at this point we could use ax = df.plot() for default chart BUT,
     # we want the chart with custom styles for each series, so:
-    styles = ['g-', 'bo-', 'rD-']
-    sdclr = ['g', 'b', 'r']
+    styles = ["g-", "bo-", "rD-"]
+    sdclr = ["g", "b", "r"]
     lwd = [1.5, 1.5, 1.5]
     msz = [7, 7, 5]
     mwd = [1.5, 1.5, 0.2]
     for c, st, lw, mw, ms, sdc in zip(
-            df.columns, styles, lwd, mwd, msz, sdclr):
-        df[c].plot(style=st, lw=lw, ax=ax, ms=ms,
-                   markeredgecolor='w', markeredgewidth=mw)
+        df.columns, styles, lwd, mwd, msz, sdclr, strict=False
+    ):
+        df[c].plot(
+            style=st, lw=lw, ax=ax, ms=ms, markeredgecolor="w", markeredgewidth=mw
+        )
 
         if hourly is True:
-            ax.fill_between(dfs.index, df[c] - dfs[c], df[c] + dfs[c],
-                            color=sdc, alpha=0.2)
+            ax.fill_between(
+                dfs.index, df[c] - dfs[c], df[c] + dfs[c], color=sdc, alpha=0.2
+            )
     # -------------------- format ticks and tick labels based on series length
-    ax.set_xticklabels(df.index, rotation=0, ha='center')
+    ax.set_xticklabels(df.index, rotation=0, ha="center")
     ax.xaxis.set_major_locator(dates.DayLocator())
     ax.xaxis.set_minor_locator(dates.HourLocator(interval=3))
     tsecs = (df.index.max() - df.index.min()).total_seconds()
@@ -527,29 +600,28 @@ def plot_v3_site_sda(site, ymd=None, ymd2=None, hr1=0, hr2=23,
         ax.xaxis.set_minor_locator(dates.HourLocator())
     else:
         pass
-    ax.xaxis.set_major_formatter(dates.DateFormatter('%H:%M\n%d%b%y'))
-    ax.grid(True, which='major', linestyle='-', alpha=0.2)
-    ax.grid(True, which='minor', linestyle='-', alpha=0.1)
+    ax.xaxis.set_major_formatter(dates.DateFormatter("%H:%M\n%d%b%y"))
+    ax.grid(True, which="major", linestyle="-", alpha=0.2)
+    ax.grid(True, which="minor", linestyle="-", alpha=0.1)
     # ax.tick_params(axis='both', direction='out')
     # ax.minorticks_on()
 
     # --------------------------------------------- plot title and axes labels
     ax.set_title(
-        'AERONET_V3_L{} SDA {}\n{} ({}, {}, {}, {})'.
-        format(lev, obs, site, lats, lons, elvs, instr))
-    ax.set_xlabel('')
-    ax.set_ylabel(r'AOD_500nm ($\tau_{500}$)')
+        f"AERONET_V3_L{lev} SDA {obs}\n{site} ({lats}, {lons}, {elvs}, {instr})"
+    )
+    ax.set_xlabel("")
+    ax.set_ylabel(r"AOD_500nm ($\tau_{500}$)")
 
     plt.tight_layout()
-    plt.legend(loc='best', prop={'size': 12})
+    plt.legend(loc="best", prop={"size": 12})
     # plt.gcf().autofmt_xdate()
     plt.show()
 
 
-def read_all_sites_times_daily_averages(filename, skip_rows=6,
-                                        ymd1=None, ymd2=None,
-                                        lat1=-90, lat2=90,
-                                        lon1=-180, lon2=180):
+def read_all_sites_times_daily_averages(
+    filename, skip_rows=6, ymd1=None, ymd2=None, lat1=-90, lat2=90, lon1=-180, lon2=180
+):
     """Read AERONET daily average data.
 
     Args:
